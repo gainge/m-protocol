@@ -21,6 +21,9 @@ const outboundBuffer = 256
 // Server is a multi-client WebSocket broadcaster. It caches the latest
 // attach state and per-path values so freshly-connected clients receive
 // a complete (filter-respecting) snapshot before deltas resume.
+//
+// In addition to /ws it serves an optional GET /lookups.json endpoint
+// that returns the sidecar decode tables. See SetLookups.
 type Server struct {
 	addr   string
 	game   string
@@ -30,6 +33,13 @@ type Server struct {
 	mu      sync.Mutex
 	state   serverState
 	clients map[*clientConn]struct{}
+
+	// Sidecar lookup data. Both fields are set together by SetLookups,
+	// which is called from cmd/m-protocold/main.go after loading the
+	// JSON. nil bytes → /lookups.json responds 503.
+	lookupsMu      sync.RWMutex
+	lookupsBytes   []byte
+	lookupsVersion string
 }
 
 type serverState struct {
@@ -67,12 +77,29 @@ func NewServer(addr, game, mapVersion string, logger *log.Logger) *Server {
 	}
 }
 
+// SetLookups attaches the sidecar JSON document and its version. Pass
+// nil bytes to disable the /lookups.json endpoint (it will respond 503).
+// Safe to call before or after ListenAndServe begins serving.
+func (s *Server) SetLookups(b []byte, version string) {
+	s.lookupsMu.Lock()
+	s.lookupsBytes = b
+	s.lookupsVersion = version
+	s.lookupsMu.Unlock()
+}
+
+func (s *Server) snapshotLookupsVersion() string {
+	s.lookupsMu.RLock()
+	defer s.lookupsMu.RUnlock()
+	return s.lookupsVersion
+}
+
 // ListenAndServe binds the HTTP listener and blocks until ctx is done
 // or the listener errors. It does not return ErrServerClosed on a
 // graceful shutdown.
 func (s *Server) ListenAndServe(ctx context.Context) error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ws", s.handleWS)
+	mux.HandleFunc("/lookups.json", s.handleLookups)
 
 	srv := &http.Server{
 		Addr:              s.addr,
@@ -210,6 +237,30 @@ func (s *Server) dropClient(cc *clientConn, code websocket.StatusCode, reason st
 
 // --- HTTP / WS handler -----------------------------------------------------
 
+// handleLookups serves the optional sidecar JSON document. If no
+// lookups have been registered via SetLookups the handler responds 503;
+// the daemon is still fully usable over /ws.
+func (s *Server) handleLookups(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	s.lookupsMu.RLock()
+	body := s.lookupsBytes
+	s.lookupsMu.RUnlock()
+	if body == nil {
+		http.Error(w, "lookups sidecar not available", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	if r.Method == http.MethodHead {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	_, _ = w.Write(body)
+}
+
 func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	addr := r.RemoteAddr
 	origin := r.Header.Get("Origin")
@@ -266,11 +317,12 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	s.clients[cc] = struct{}{}
 	welcome := Message{
-		Type:       TypeWelcome,
-		Protocol:   Version,
-		Game:       s.game,
-		MapVersion: s.mapVer,
-		Frame:      s.state.frame,
+		Type:           TypeWelcome,
+		Protocol:       Version,
+		Game:           s.game,
+		MapVersion:     s.mapVer,
+		LookupsVersion: s.snapshotLookupsVersion(),
+		Frame:          s.state.frame,
 	}
 	cc.outbound <- welcome
 	if s.state.attached {

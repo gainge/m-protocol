@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/gainge/m-protocol/internal/engine"
+	"github.com/gainge/m-protocol/internal/lookups"
 	"github.com/gainge/m-protocol/internal/memmap"
 	"github.com/gainge/m-protocol/internal/osmem"
 	"github.com/gainge/m-protocol/internal/proto"
@@ -39,6 +40,8 @@ const (
 func main() {
 	mapPath := flag.String("map", "",
 		"path to memory map JSON file (default: embedded)")
+	lookupsPath := flag.String("lookups", "",
+		"path to lookups sidecar JSON file (default: embedded; '-' disables)")
 	listenAddr := flag.String("listen", "127.0.0.1:43501",
 		"address to bind the WebSocket server")
 	flag.Parse()
@@ -54,6 +57,11 @@ func main() {
 	log.Printf("loaded map %s v%s (%s): %d total fields, %d direct, %d pointer",
 		m.GameID, m.Version, source, len(m.Fields), len(direct), m.PointerFieldCount())
 
+	lk, lkSource := loadLookups(*lookupsPath)
+	if lk != nil {
+		log.Printf("loaded lookups v%s (%s)", lk.Version, lkSource)
+	}
+
 	rootCtx, stop := signalContext()
 	defer stop()
 
@@ -66,6 +74,9 @@ func main() {
 	}()
 
 	server := proto.NewServer(*listenAddr, m.GameID, m.Version, log.Default())
+	if lk != nil {
+		server.SetLookups(lk.Bytes(), lk.Version)
+	}
 	go func() {
 		if err := server.ListenAndServe(srvCtx); err != nil {
 			log.Printf("ws server: %v", err)
@@ -113,6 +124,32 @@ func loadMap(path string) (*memmap.Map, string, error) {
 	}
 	m, err := memmap.Load(path)
 	return m, path, err
+}
+
+// loadLookups returns the sidecar lookups document. If path is empty,
+// the embedded default is used. The literal "-" disables the sidecar so
+// the daemon does not serve /lookups.json. On a load error the daemon
+// logs a warning and continues without lookups — the sidecar is
+// enrichment, not core protocol.
+func loadLookups(path string) (*lookups.Lookups, string) {
+	if path == "-" {
+		log.Printf("lookups disabled by flag (-lookups -); /lookups.json will return 503")
+		return nil, ""
+	}
+	if path == "" {
+		lk, err := lookups.LoadDefault()
+		if err != nil {
+			log.Printf("warning: load embedded lookups: %v", err)
+			return nil, ""
+		}
+		return lk, "embedded"
+	}
+	lk, err := lookups.Load(path)
+	if err != nil {
+		log.Printf("warning: load lookups %s: %v; /lookups.json will return 503", path, err)
+		return nil, ""
+	}
+	return lk, path
 }
 
 // processNameOf returns a display string for the attached emulator.

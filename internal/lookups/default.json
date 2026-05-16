@@ -1,0 +1,2458 @@
+{
+  "game": "GALE01-02",
+  "version": "2026-05-16",
+  "mapVersion": "2026-05-16",
+  "tables": {
+    "action_states": {
+      "0": {
+        "name": "DeadDown",
+        "description": "Standard downward death"
+      },
+      "1": {
+        "name": "DeadLeft",
+        "description": "Standard leftward death"
+      },
+      "10": {
+        "name": "DeadUpFallHitCameraIce"
+      },
+      "100": {
+        "name": "LightThrowAirF"
+      },
+      "101": {
+        "name": "LightThrowAirB"
+      },
+      "102": {
+        "name": "LightThrowAirHi"
+      },
+      "103": {
+        "name": "LightThrowAirLw"
+      },
+      "104": {
+        "name": "HeavyThrowF"
+      },
+      "105": {
+        "name": "HeavyThrowB"
+      },
+      "106": {
+        "name": "HeavyThrowHi"
+      },
+      "107": {
+        "name": "HeavyThrowLw"
+      },
+      "108": {
+        "name": "LightThrowF4",
+        "description": "Throwing items at Smash speed"
+      },
+      "109": {
+        "name": "LightThrowB4"
+      },
+      "11": {
+        "name": "Rebirth",
+        "description": "\"Nothing\" state, probably - it is the state Shiek/Zelda is in when their counterpart is the one currently playing. Also state of Nana when Sopo is alive"
+      },
+      "110": {
+        "name": "LightThrowHi4"
+      },
+      "111": {
+        "name": "LightThrowLw4"
+      },
+      "112": {
+        "name": "LightThrowAirF4"
+      },
+      "113": {
+        "name": "LightThrowAirB4"
+      },
+      "114": {
+        "name": "LightThrowAirHi4"
+      },
+      "115": {
+        "name": "LightThrowAirLw4"
+      },
+      "116": {
+        "name": "HeavyThrowF4"
+      },
+      "117": {
+        "name": "HeavyThrowB4"
+      },
+      "118": {
+        "name": "HeavyThrowHi4"
+      },
+      "119": {
+        "name": "HeavyThrowLw4"
+      },
+      "120": {
+        "name": "SwordSwing1",
+        "description": "Beam sword swings"
+      },
+      "121": {
+        "name": "SwordSwing3"
+      },
+      "122": {
+        "name": "SwordSwing4"
+      },
+      "123": {
+        "name": "SwordSwingDash"
+      },
+      "124": {
+        "name": "BatSwing1",
+        "description": "Home Run Bat swings"
+      },
+      "125": {
+        "name": "BatSwing3"
+      },
+      "126": {
+        "name": "BatSwing4"
+      },
+      "127": {
+        "name": "BatSwingDash"
+      },
+      "128": {
+        "name": "ParasolSwing1",
+        "description": "Parasol swings"
+      },
+      "129": {
+        "name": "ParasolSwing3"
+      },
+      "13": {
+        "name": "RebirthWait",
+        "description": "Waiting on halo"
+      },
+      "130": {
+        "name": "ParasolSwing4"
+      },
+      "131": {
+        "name": "ParasolSwingDash"
+      },
+      "132": {
+        "name": "HarisenSwing1",
+        "description": "Fan swings"
+      },
+      "133": {
+        "name": "HarisenSwing3"
+      },
+      "134": {
+        "name": "HarisenSwing4"
+      },
+      "135": {
+        "name": "HarisenSwingDash"
+      },
+      "136": {
+        "name": "StarRodSwing1",
+        "description": "Star Rod swings"
+      },
+      "137": {
+        "name": "StarRodSwing3"
+      },
+      "138": {
+        "name": "StarRodSwing4"
+      },
+      "139": {
+        "name": "StarRodSwingDash"
+      },
+      "14": {
+        "name": "Wait",
+        "description": "Standing state"
+      },
+      "140": {
+        "name": "LipStickSwing1",
+        "description": "Lip's Stick swings"
+      },
+      "141": {
+        "name": "LipStickSwing3"
+      },
+      "142": {
+        "name": "LipStickSwing4"
+      },
+      "143": {
+        "name": "LipStickSwingDash"
+      },
+      "144": {
+        "name": "ItemParasolOpen"
+      },
+      "145": {
+        "name": "ItemParasolFall"
+      },
+      "146": {
+        "name": "ItemParasolFallSpecial"
+      },
+      "147": {
+        "name": "ItemParasolDamageFall"
+      },
+      "148": {
+        "name": "LGunShoot",
+        "description": "Raygun shots"
+      },
+      "149": {
+        "name": "LGunShootAir"
+      },
+      "15": {
+        "name": "WalkSlow"
+      },
+      "150": {
+        "name": "LGunShootEmpty"
+      },
+      "151": {
+        "name": "LGunShootAirEmpty"
+      },
+      "152": {
+        "name": "FireFlowerShoot"
+      },
+      "153": {
+        "name": "FireFlowerShootAir"
+      },
+      "154": {
+        "name": "ItemScrew"
+      },
+      "155": {
+        "name": "ItemScrewAir"
+      },
+      "156": {
+        "name": "DamageScrew"
+      },
+      "157": {
+        "name": "DamageScrewAir"
+      },
+      "158": {
+        "name": "ItemScopeStart"
+      },
+      "159": {
+        "name": "ItemScopeRapid"
+      },
+      "16": {
+        "name": "WalkMiddle"
+      },
+      "160": {
+        "name": "ItemScopeFire"
+      },
+      "161": {
+        "name": "ItemScopeEnd"
+      },
+      "162": {
+        "name": "ItemScopeAirStart"
+      },
+      "163": {
+        "name": "ItemScopeAirRapid"
+      },
+      "164": {
+        "name": "ItemScopeAirFire"
+      },
+      "165": {
+        "name": "ItemScopeAirEnd"
+      },
+      "166": {
+        "name": "ItemScopeStartEmpty"
+      },
+      "167": {
+        "name": "ItemScopeRapidEmpty"
+      },
+      "168": {
+        "name": "ItemScopeFireEmpty"
+      },
+      "169": {
+        "name": "ItemScopeEndEmpty"
+      },
+      "17": {
+        "name": "WalkFast"
+      },
+      "170": {
+        "name": "ItemScopeAirStartEmpty"
+      },
+      "171": {
+        "name": "ItemScopeAirRapidEmpty"
+      },
+      "172": {
+        "name": "ItemScopeAirFireEmpty"
+      },
+      "173": {
+        "name": "ItemScopeAirEndEmpty"
+      },
+      "174": {
+        "name": "LiftWait"
+      },
+      "175": {
+        "name": "LiftWalk1"
+      },
+      "176": {
+        "name": "LiftWalk2"
+      },
+      "177": {
+        "name": "LiftTurn"
+      },
+      "178": {
+        "name": "GuardOn",
+        "description": "Shield startup"
+      },
+      "179": {
+        "name": "Guard",
+        "description": "Holding shield"
+      },
+      "18": {
+        "name": "Turn"
+      },
+      "180": {
+        "name": "GuardOff",
+        "description": "Shield release"
+      },
+      "181": {
+        "name": "GuardSetOff",
+        "description": "Shield stun"
+      },
+      "182": {
+        "name": "GuardReflect"
+      },
+      "183": {
+        "name": "DownBoundU",
+        "description": "The missed tech bounce, facing up"
+      },
+      "184": {
+        "name": "DownWaitU",
+        "description": "Lying on ground facing up"
+      },
+      "185": {
+        "name": "DownDamageU",
+        "description": "Getting hit by a low knockback move lying on ground facing up"
+      },
+      "186": {
+        "name": "DownStandU",
+        "description": "Neutral getup"
+      },
+      "187": {
+        "name": "DownAttackU",
+        "description": "Get up attack from ground face up"
+      },
+      "188": {
+        "name": "DownFowardU",
+        "description": "Missed tech roll forward"
+      },
+      "189": {
+        "name": "DownBackU",
+        "description": "Missed tech roll backward"
+      },
+      "19": {
+        "name": "TurnRun"
+      },
+      "190": {
+        "name": "DownSpotU",
+        "description": "Does not appear to be used, may have been a stick down option for missed tech at one point"
+      },
+      "191": {
+        "name": "DownBoundD",
+        "description": "The missed tech bounce, facing down"
+      },
+      "192": {
+        "name": "DownWaitD",
+        "description": "Lying on ground facing down"
+      },
+      "193": {
+        "name": "DownDamageD",
+        "description": "Getting hit by a low knockback move lying on the ground facing down"
+      },
+      "194": {
+        "name": "DownStandD",
+        "description": "Neutral getup"
+      },
+      "195": {
+        "name": "DownAttackD",
+        "description": "Get up attack from ground face down"
+      },
+      "196": {
+        "name": "DownFowardD",
+        "description": "Missed tech roll forward"
+      },
+      "197": {
+        "name": "DownBackD",
+        "description": "Missed tech roll backward"
+      },
+      "198": {
+        "name": "DownSpotD",
+        "description": "Does not appear to be used, may have been a stick down option for missed tech at one point"
+      },
+      "199": {
+        "name": "Passive",
+        "description": "Neutral tech"
+      },
+      "2": {
+        "name": "DeadRight",
+        "description": "Standard rightward death"
+      },
+      "20": {
+        "name": "Dash"
+      },
+      "200": {
+        "name": "PassiveStandF",
+        "description": "Forward tech"
+      },
+      "201": {
+        "name": "PassiveStandB",
+        "description": "Backward tech"
+      },
+      "202": {
+        "name": "PassiveWall",
+        "description": "Wall tech"
+      },
+      "203": {
+        "name": "PassiveWallJump",
+        "description": "Walljump tech/plain walljump"
+      },
+      "204": {
+        "name": "PassiveCeil",
+        "description": "Ceiling tech"
+      },
+      "205": {
+        "name": "ShieldBreakFly"
+      },
+      "206": {
+        "name": "ShieldBreakFall"
+      },
+      "207": {
+        "name": "ShieldBreakDownU"
+      },
+      "208": {
+        "name": "ShieldBreakDownD"
+      },
+      "209": {
+        "name": "ShieldBreakStandU"
+      },
+      "21": {
+        "name": "Run"
+      },
+      "210": {
+        "name": "ShieldBreakStandD"
+      },
+      "211": {
+        "name": "FuraFura",
+        "description": "Shield-break tottering"
+      },
+      "212": {
+        "name": "Catch",
+        "description": "Grab"
+      },
+      "213": {
+        "name": "CatchPull",
+        "description": "Successfully grabbing a character - pulling them in"
+      },
+      "214": {
+        "name": "CatchDash"
+      },
+      "215": {
+        "name": "CatchDashPull"
+      },
+      "216": {
+        "name": "CatchWait",
+        "description": "Grabbing and holding a character"
+      },
+      "217": {
+        "name": "CatchAttack",
+        "description": "Pummel"
+      },
+      "218": {
+        "name": "CatchCut",
+        "description": "When opponent breaks of a character's grab"
+      },
+      "219": {
+        "name": "ThrowF",
+        "description": "Forward throw"
+      },
+      "22": {
+        "name": "RunDirect"
+      },
+      "220": {
+        "name": "ThrowB",
+        "description": "Back throw"
+      },
+      "221": {
+        "name": "ThrowHi",
+        "description": "Up throw"
+      },
+      "222": {
+        "name": "ThrowLw",
+        "description": "Down throw"
+      },
+      "223": {
+        "name": "CapturePulledHi"
+      },
+      "224": {
+        "name": "CaptureWaitHi"
+      },
+      "225": {
+        "name": "CaptureDamageHi"
+      },
+      "226": {
+        "name": "CapturePulledLw",
+        "description": "Becoming grabbed"
+      },
+      "227": {
+        "name": "CaptureWaitLw",
+        "description": "When grabbed"
+      },
+      "228": {
+        "name": "CaptureDamageLw",
+        "description": "Pummeled"
+      },
+      "229": {
+        "name": "CaptureCut",
+        "description": "Grab release"
+      },
+      "23": {
+        "name": "RunBrake"
+      },
+      "230": {
+        "name": "CaptureJump",
+        "description": "Jumping mash out of grab"
+      },
+      "231": {
+        "name": "CaptureNeck",
+        "description": "Does not appear to be used"
+      },
+      "232": {
+        "name": "CaptureFoot",
+        "description": "Does not appear to be used"
+      },
+      "233": {
+        "name": "EscapeF",
+        "description": "roll forward"
+      },
+      "234": {
+        "name": "EscapeB",
+        "description": "roll backward"
+      },
+      "235": {
+        "name": "Escape",
+        "description": "spotdodge"
+      },
+      "236": {
+        "name": "EscapeAir",
+        "description": "airdodge"
+      },
+      "237": {
+        "name": "ReboundStop"
+      },
+      "238": {
+        "name": "Rebound"
+      },
+      "239": {
+        "name": "ThrownF",
+        "description": "Thrown forward"
+      },
+      "24": {
+        "name": "KneeBend",
+        "description": "Pre-jump animation"
+      },
+      "240": {
+        "name": "ThrownB",
+        "description": "Thrown backward"
+      },
+      "241": {
+        "name": "ThrownHi",
+        "description": "Thrown up"
+      },
+      "242": {
+        "name": "ThrownLw",
+        "description": "Thrown down"
+      },
+      "243": {
+        "name": "ThrownLwWomen",
+        "description": "Thrown down as a female character"
+      },
+      "244": {
+        "name": "Pass",
+        "description": "Drop through platform"
+      },
+      "245": {
+        "name": "Ottotto",
+        "description": "Ledge teeter"
+      },
+      "246": {
+        "name": "OttottoWait"
+      },
+      "247": {
+        "name": "FlyReflectWall",
+        "description": "Missed walltech"
+      },
+      "248": {
+        "name": "FlyReflectCeil",
+        "description": "Missed ceiling tech"
+      },
+      "249": {
+        "name": "StopWall",
+        "description": "Wall bonk"
+      },
+      "25": {
+        "name": "JumpF",
+        "description": "First jump forward"
+      },
+      "250": {
+        "name": "StopCeil",
+        "description": "Ceiling bonk"
+      },
+      "251": {
+        "name": "MissFoot",
+        "description": "Backward shield slideoff"
+      },
+      "252": {
+        "name": "CliffCatch",
+        "description": "Catching the ledge"
+      },
+      "253": {
+        "name": "CliffWait",
+        "description": "Hanging on the ledge"
+      },
+      "254": {
+        "name": "CliffClimbSlow",
+        "description": "Climbing the ledge (100%+)"
+      },
+      "255": {
+        "name": "CliffClimbQuick",
+        "description": "Climbing the ledge (<100%)"
+      },
+      "256": {
+        "name": "CliffAttackSlow",
+        "description": "Ledge attack (100%+)"
+      },
+      "257": {
+        "name": "CliffAttackQuick",
+        "description": "Ledge attack (<100%)"
+      },
+      "258": {
+        "name": "CliffEscapeSlow",
+        "description": "Ledge roll (100%+)"
+      },
+      "259": {
+        "name": "CliffEscapeQuick",
+        "description": "Ledge roll (<100%)"
+      },
+      "26": {
+        "name": "JumpB",
+        "description": "First jump backward"
+      },
+      "260": {
+        "name": "CliffJumpSlow1",
+        "description": "Ledge jump/tournament winner (100%+)"
+      },
+      "261": {
+        "name": "CliffJumpSlow2",
+        "description": "Ledge jump/tournament winner (100%+)"
+      },
+      "262": {
+        "name": "CliffJumpQuick1",
+        "description": "Ledge jump/tournament winner (<100%)"
+      },
+      "263": {
+        "name": "CliffJumpQuick2",
+        "description": "Ledge jump/tournament winner (<100%)"
+      },
+      "264": {
+        "name": "AppealR",
+        "description": "Taunt right"
+      },
+      "265": {
+        "name": "AppealL",
+        "description": "Taunt left"
+      },
+      "266": {
+        "name": "ShoulderedWait",
+        "description": "DK carry"
+      },
+      "267": {
+        "name": "ShoulderedWalkSlow"
+      },
+      "268": {
+        "name": "ShoulderedWalkMiddle"
+      },
+      "269": {
+        "name": "ShoulderedWalkFast"
+      },
+      "27": {
+        "name": "JumpAerialF",
+        "description": "Aerial jump forward"
+      },
+      "270": {
+        "name": "ShoulderedTurn"
+      },
+      "271": {
+        "name": "ThrownFF",
+        "description": "DK carry throws"
+      },
+      "272": {
+        "name": "ThrownFB"
+      },
+      "273": {
+        "name": "ThrownFHi"
+      },
+      "274": {
+        "name": "ThrownFLw"
+      },
+      "275": {
+        "name": "CaptureCaptain"
+      },
+      "276": {
+        "name": "CaptureYoshi"
+      },
+      "277": {
+        "name": "YoshiEgg"
+      },
+      "278": {
+        "name": "CaptureKoopa"
+      },
+      "279": {
+        "name": "CaptureDamageKoopa"
+      },
+      "28": {
+        "name": "JumpAerialB",
+        "description": "Aerial jump backward"
+      },
+      "280": {
+        "name": "CaptureWaitKoopa"
+      },
+      "281": {
+        "name": "ThrownKoopaF"
+      },
+      "282": {
+        "name": "ThrownKoopaB"
+      },
+      "283": {
+        "name": "CaptureKoopaAir"
+      },
+      "284": {
+        "name": "CaptureDamageKoopaAir"
+      },
+      "285": {
+        "name": "CaptureWaitKoopaAir"
+      },
+      "286": {
+        "name": "ThrownKoopaAirF"
+      },
+      "287": {
+        "name": "ThrownKoopaAirB"
+      },
+      "288": {
+        "name": "CaptureKirby"
+      },
+      "289": {
+        "name": "CaptureWaitKirby"
+      },
+      "29": {
+        "name": "Fall",
+        "description": "Falling straight down"
+      },
+      "290": {
+        "name": "ThrownKirbyStar"
+      },
+      "291": {
+        "name": "ThrownCopyStar"
+      },
+      "292": {
+        "name": "ThrownKirby"
+      },
+      "293": {
+        "name": "BarrelWait"
+      },
+      "294": {
+        "name": "Bury",
+        "description": "Stuck in ground by DK side B or similar"
+      },
+      "295": {
+        "name": "BuryWait"
+      },
+      "296": {
+        "name": "BuryJump"
+      },
+      "297": {
+        "name": "DamageSong",
+        "description": "Put to sleep by Jigglypuff up B or similar"
+      },
+      "298": {
+        "name": "DamageSongWait"
+      },
+      "299": {
+        "name": "DamageSongRv"
+      },
+      "3": {
+        "name": "DeadUp",
+        "description": "Upward death used in 1P \"Team Kirby\", etc."
+      },
+      "30": {
+        "name": "FallF",
+        "description": "Falling with forward DI"
+      },
+      "300": {
+        "name": "DamageBind",
+        "description": "Hit by Mewtwo's Disable"
+      },
+      "301": {
+        "name": "CaptureMewtwo",
+        "description": "Does not appear to be used"
+      },
+      "302": {
+        "name": "CaptureMewtwoAir",
+        "description": "Does not appear to be used"
+      },
+      "303": {
+        "name": "ThrownMewtwo",
+        "description": "Hit by Mewtwo's Confusion"
+      },
+      "304": {
+        "name": "ThrownMewtwoAir",
+        "description": "Hit by Mewtwo's Confusion"
+      },
+      "305": {
+        "name": "WarpStarJump"
+      },
+      "306": {
+        "name": "WarpStarFall"
+      },
+      "307": {
+        "name": "HammerWait"
+      },
+      "308": {
+        "name": "HammerWalk"
+      },
+      "309": {
+        "name": "HammerTurn"
+      },
+      "31": {
+        "name": "FallB",
+        "description": "Falling with backward DI"
+      },
+      "310": {
+        "name": "HammerKneeBend"
+      },
+      "311": {
+        "name": "HammerFall"
+      },
+      "312": {
+        "name": "HammerJump"
+      },
+      "313": {
+        "name": "HammerLanding"
+      },
+      "314": {
+        "name": "KinokoGiantStart",
+        "description": "Super/Poison mushroom states"
+      },
+      "315": {
+        "name": "KinokoGiantStartAir"
+      },
+      "316": {
+        "name": "KinokoGiantEnd"
+      },
+      "317": {
+        "name": "KinokoGiantEndAir"
+      },
+      "318": {
+        "name": "KinokoSmallStart"
+      },
+      "319": {
+        "name": "KinokoSmallStartAir"
+      },
+      "32": {
+        "name": "FallAerial",
+        "description": "Falling after the second jump"
+      },
+      "320": {
+        "name": "KinokoSmallEnd"
+      },
+      "321": {
+        "name": "KinokoSmallEndAir"
+      },
+      "322": {
+        "name": "Entry",
+        "description": "Warp in at beginning of match."
+      },
+      "323": {
+        "name": "EntryStart"
+      },
+      "324": {
+        "name": "EntryEnd"
+      },
+      "325": {
+        "name": "DamageIce"
+      },
+      "326": {
+        "name": "DamageIceJump"
+      },
+      "327": {
+        "name": "CaptureMasterhand"
+      },
+      "328": {
+        "name": "CapturedamageMasterhand"
+      },
+      "329": {
+        "name": "CapturewaitMasterhand"
+      },
+      "33": {
+        "name": "FallAerialF",
+        "description": "Falling after the second jump with forward DI"
+      },
+      "330": {
+        "name": "ThrownMasterhand"
+      },
+      "331": {
+        "name": "CaptureKirbyYoshi"
+      },
+      "332": {
+        "name": "KirbyYoshiEgg"
+      },
+      "333": {
+        "name": "CaptureLeadead"
+      },
+      "334": {
+        "name": "CaptureLikelike"
+      },
+      "335": {
+        "name": "DownReflect",
+        "description": "A very rare action state where the character transitions from a DownBoundU or DownBoundD (missed tech) state into a wall bounce. This state is not techable and neither is the probable next floor hit. Most commonly encountered on Pokémon Stadium"
+      },
+      "336": {
+        "name": "CaptureCrazyhand"
+      },
+      "337": {
+        "name": "CapturedamageCrazyhand"
+      },
+      "338": {
+        "name": "CapturewaitCrazyhand"
+      },
+      "339": {
+        "name": "ThrownCrazyhand"
+      },
+      "34": {
+        "name": "FallAerialB",
+        "description": "Falling after the second jump with backward DI"
+      },
+      "340": {
+        "name": "BarrelCannonWait"
+      },
+      "341": {
+        "name": "Wait1",
+        "description": "No general action states at this point or later are used, it's all character-specific action states"
+      },
+      "342": {
+        "name": "Wait2"
+      },
+      "343": {
+        "name": "Wait3"
+      },
+      "344": {
+        "name": "Wait4"
+      },
+      "345": {
+        "name": "WaitItem"
+      },
+      "346": {
+        "name": "SquatWait1"
+      },
+      "347": {
+        "name": "SquatWait2"
+      },
+      "348": {
+        "name": "SquatWaitItem"
+      },
+      "349": {
+        "name": "GuardDamage"
+      },
+      "35": {
+        "name": "FallSpecial",
+        "description": "Special fall after UpB or airdodge"
+      },
+      "350": {
+        "name": "EscapeN"
+      },
+      "351": {
+        "name": "AttackS4Hold"
+      },
+      "352": {
+        "name": "HeavyWalk1"
+      },
+      "353": {
+        "name": "HeavyWalk2"
+      },
+      "354": {
+        "name": "ItemHammerWait"
+      },
+      "355": {
+        "name": "ItemHammerMove"
+      },
+      "356": {
+        "name": "ItemBlind"
+      },
+      "357": {
+        "name": "DamageElec"
+      },
+      "358": {
+        "name": "FuraSleepStart"
+      },
+      "359": {
+        "name": "FuraSleepLoop"
+      },
+      "36": {
+        "name": "FallSpecialF",
+        "description": "Special fall with forward DI"
+      },
+      "360": {
+        "name": "FuraSleepEnd"
+      },
+      "361": {
+        "name": "WallDamage"
+      },
+      "362": {
+        "name": "CliffWait1"
+      },
+      "363": {
+        "name": "CliffWait2"
+      },
+      "364": {
+        "name": "SlipDown"
+      },
+      "365": {
+        "name": "Slip"
+      },
+      "366": {
+        "name": "SlipTurn"
+      },
+      "367": {
+        "name": "SlipDash"
+      },
+      "368": {
+        "name": "SlipWait"
+      },
+      "369": {
+        "name": "SlipStand"
+      },
+      "37": {
+        "name": "FallSpecialB",
+        "description": "Special fall with backward DI"
+      },
+      "370": {
+        "name": "SlipAttack"
+      },
+      "371": {
+        "name": "SlipEscapeF"
+      },
+      "372": {
+        "name": "SlipEscapeB"
+      },
+      "373": {
+        "name": "AppealS"
+      },
+      "374": {
+        "name": "Zitabata"
+      },
+      "375": {
+        "name": "CaptureKoopaHit"
+      },
+      "376": {
+        "name": "ThrownKoopaEndF"
+      },
+      "377": {
+        "name": "ThrownKoopaEndB"
+      },
+      "378": {
+        "name": "CaptureKoopaAirHit"
+      },
+      "379": {
+        "name": "ThrownKoopaAirEndF"
+      },
+      "38": {
+        "name": "DamageFall",
+        "description": "Tumbling"
+      },
+      "380": {
+        "name": "ThrownKoopaAirEndB"
+      },
+      "381": {
+        "name": "ThrownKirbyDrinkSShot"
+      },
+      "382": {
+        "name": "ThrownKirbySpitSShot"
+      },
+      "39": {
+        "name": "Squat",
+        "description": "Going from stand to crouch"
+      },
+      "4": {
+        "name": "DeadUpStar",
+        "description": "Standard Star KO"
+      },
+      "40": {
+        "name": "SquatWait",
+        "description": "Crouching"
+      },
+      "41": {
+        "name": "SquatRv",
+        "description": "Going from crouch to stand"
+      },
+      "42": {
+        "name": "Landing"
+      },
+      "43": {
+        "name": "LandingFallSpecial",
+        "description": "Landing from special fall"
+      },
+      "44": {
+        "name": "Attack11",
+        "description": "Jab 1"
+      },
+      "45": {
+        "name": "Attack12",
+        "description": "Jab 2"
+      },
+      "46": {
+        "name": "Attack13",
+        "description": "Jab 3"
+      },
+      "47": {
+        "name": "Attack100Start",
+        "description": "Start of a rapid jab"
+      },
+      "48": {
+        "name": "Attack100Loop",
+        "description": "Middle of a rapid jab"
+      },
+      "49": {
+        "name": "Attack100End",
+        "description": "End of a rapid jab"
+      },
+      "5": {
+        "name": "DeadUpStarIce",
+        "description": "Star KO while encased in ice (Freezie)"
+      },
+      "50": {
+        "name": "AttackDash",
+        "description": "Dash attack"
+      },
+      "51": {
+        "name": "AttackS3Hi",
+        "description": "High Ftilt"
+      },
+      "52": {
+        "name": "AttackS3HiS",
+        "description": "High-mid Ftilt"
+      },
+      "53": {
+        "name": "AttackS3S",
+        "description": "Mid Ftilt"
+      },
+      "54": {
+        "name": "AttackS3LwS",
+        "description": "Low-mid Ftilt"
+      },
+      "55": {
+        "name": "AttackS3Lw",
+        "description": "Low Ftilt"
+      },
+      "56": {
+        "name": "AttackHi3",
+        "description": "Uptilt"
+      },
+      "57": {
+        "name": "AttackLw3",
+        "description": "Downtilt"
+      },
+      "58": {
+        "name": "AttackS4Hi",
+        "description": "High Fsmash"
+      },
+      "59": {
+        "name": "AttackS4HiS",
+        "description": "High-mid Fsmash"
+      },
+      "60": {
+        "name": "AttackS4S",
+        "description": "Mid Fsmash"
+      },
+      "61": {
+        "name": "AttackS4LwS",
+        "description": "Low-mid Fsmash"
+      },
+      "62": {
+        "name": "AttackS4Lw",
+        "description": "Low Fsmash"
+      },
+      "63": {
+        "name": "AttackHi4",
+        "description": "Upsmash"
+      },
+      "64": {
+        "name": "AttackLw4",
+        "description": "Downsmash"
+      },
+      "65": {
+        "name": "AttackAirN",
+        "description": "Nair"
+      },
+      "66": {
+        "name": "AttackAirF",
+        "description": "Fair"
+      },
+      "67": {
+        "name": "AttackAirB",
+        "description": "Bair"
+      },
+      "68": {
+        "name": "AttackAirHi",
+        "description": "Uair"
+      },
+      "69": {
+        "name": "AttackAirLw",
+        "description": "Dair"
+      },
+      "70": {
+        "name": "LandingAirN",
+        "description": "Landing during Nair"
+      },
+      "71": {
+        "name": "LandingAirF",
+        "description": "Landing during Fair"
+      },
+      "72": {
+        "name": "LandingAirB",
+        "description": "Landing during Bair"
+      },
+      "73": {
+        "name": "LandingAirHi",
+        "description": "Landing during Uair"
+      },
+      "74": {
+        "name": "LandingAirLw",
+        "description": "Landing during Dair"
+      },
+      "75": {
+        "name": "DamageHi1"
+      },
+      "76": {
+        "name": "DamageHi2"
+      },
+      "77": {
+        "name": "DamageHi3"
+      },
+      "78": {
+        "name": "DamageN1"
+      },
+      "79": {
+        "name": "DamageN2"
+      },
+      "8": {
+        "name": "DeadUpFallHitCamera"
+      },
+      "80": {
+        "name": "DamageN3"
+      },
+      "81": {
+        "name": "DamageLw1"
+      },
+      "82": {
+        "name": "DamageLw2"
+      },
+      "83": {
+        "name": "DamageLw3"
+      },
+      "84": {
+        "name": "DamageAir1"
+      },
+      "85": {
+        "name": "DamageAir2"
+      },
+      "86": {
+        "name": "DamageAir3"
+      },
+      "87": {
+        "name": "DamageFlyHi"
+      },
+      "88": {
+        "name": "DamageFlyN"
+      },
+      "89": {
+        "name": "DamageFlyLw"
+      },
+      "9": {
+        "name": "DeadUpFallIce"
+      },
+      "90": {
+        "name": "DamageFlyTop"
+      },
+      "91": {
+        "name": "DamageFlyRoll"
+      },
+      "92": {
+        "name": "LightGet",
+        "description": "Picking up an item"
+      },
+      "93": {
+        "name": "HeavyGet",
+        "description": "Picking up a heavy item (barrel)"
+      },
+      "94": {
+        "name": "LightThrowF",
+        "description": "Throwing items at standard speed"
+      },
+      "95": {
+        "name": "LightThrowB"
+      },
+      "96": {
+        "name": "LightThrowHi"
+      },
+      "97": {
+        "name": "LightThrowLw"
+      },
+      "98": {
+        "name": "LightThrowDash"
+      },
+      "99": {
+        "name": "LightThrowDrop"
+      }
+    },
+    "characters_external": {
+      "0": {
+        "name": "Captain Falcon",
+        "internal_id": 2
+      },
+      "1": {
+        "name": "Donkey Kong",
+        "internal_id": 3
+      },
+      "10": {
+        "name": "Mewtwo",
+        "internal_id": 16
+      },
+      "11": {
+        "name": "Ness",
+        "internal_id": 8
+      },
+      "12": {
+        "name": "Peach",
+        "internal_id": 9
+      },
+      "13": {
+        "name": "Pikachu",
+        "internal_id": 12
+      },
+      "14": {
+        "name": "Ice Climbers",
+        "internal_id": 10
+      },
+      "15": {
+        "name": "Jigglypuff",
+        "internal_id": 15
+      },
+      "16": {
+        "name": "Samus",
+        "internal_id": 13
+      },
+      "17": {
+        "name": "Yoshi",
+        "internal_id": 14
+      },
+      "18": {
+        "name": "Zelda",
+        "internal_id": 19
+      },
+      "19": {
+        "name": "Sheik",
+        "internal_id": 7
+      },
+      "2": {
+        "name": "Fox",
+        "internal_id": 1
+      },
+      "20": {
+        "name": "Falco",
+        "internal_id": 22
+      },
+      "21": {
+        "name": "Young Link",
+        "internal_id": 20
+      },
+      "22": {
+        "name": "Dr. Mario",
+        "internal_id": 21
+      },
+      "23": {
+        "name": "Roy",
+        "internal_id": 26
+      },
+      "24": {
+        "name": "Pichu",
+        "internal_id": 23
+      },
+      "25": {
+        "name": "Ganondorf",
+        "internal_id": 25
+      },
+      "26": {
+        "name": "Master Hand",
+        "internal_id": 27
+      },
+      "27": {
+        "name": "Wireframe Male",
+        "internal_id": 29
+      },
+      "28": {
+        "name": "Wireframe Female",
+        "internal_id": 30
+      },
+      "29": {
+        "name": "Giga Bowser",
+        "internal_id": 31
+      },
+      "3": {
+        "name": "Mr. Game & Watch",
+        "internal_id": 24
+      },
+      "30": {
+        "name": "Crazy Hand"
+      },
+      "31": {
+        "name": "Sandbag",
+        "internal_id": 32
+      },
+      "32": {
+        "name": "Popo",
+        "internal_id": 10
+      },
+      "33": {
+        "name": "User Select (Event) / None"
+      },
+      "4": {
+        "name": "Kirby",
+        "internal_id": 4
+      },
+      "5": {
+        "name": "Bowser",
+        "internal_id": 5
+      },
+      "6": {
+        "name": "Link",
+        "internal_id": 6
+      },
+      "7": {
+        "name": "Luigi",
+        "internal_id": 17
+      },
+      "8": {
+        "name": "Mario",
+        "internal_id": 0
+      },
+      "9": {
+        "name": "Marth",
+        "internal_id": 18
+      }
+    },
+    "characters_internal": {
+      "0": {
+        "name": "Mario",
+        "external_id": 8
+      },
+      "1": {
+        "name": "Fox",
+        "external_id": 2
+      },
+      "10": {
+        "name": "Popo",
+        "external_id": 14
+      },
+      "11": {
+        "name": "Nana"
+      },
+      "12": {
+        "name": "Pikachu",
+        "external_id": 13
+      },
+      "13": {
+        "name": "Samus",
+        "external_id": 16
+      },
+      "14": {
+        "name": "Yoshi",
+        "external_id": 17
+      },
+      "15": {
+        "name": "Jigglypuff",
+        "external_id": 15
+      },
+      "16": {
+        "name": "Mewtwo",
+        "external_id": 10
+      },
+      "17": {
+        "name": "Luigi",
+        "external_id": 7
+      },
+      "18": {
+        "name": "Marth",
+        "external_id": 9
+      },
+      "19": {
+        "name": "Zelda",
+        "external_id": 18
+      },
+      "2": {
+        "name": "Captain Falcon",
+        "external_id": 0
+      },
+      "20": {
+        "name": "Young Link",
+        "external_id": 21
+      },
+      "21": {
+        "name": "Dr. Mario",
+        "external_id": 22
+      },
+      "22": {
+        "name": "Falco",
+        "external_id": 20
+      },
+      "23": {
+        "name": "Pichu",
+        "external_id": 24
+      },
+      "24": {
+        "name": "Mr. Game & Watch",
+        "external_id": 3
+      },
+      "25": {
+        "name": "Ganondorf",
+        "external_id": 25
+      },
+      "26": {
+        "name": "Roy",
+        "external_id": 23
+      },
+      "27": {
+        "name": "Master Hand",
+        "external_id": 26
+      },
+      "29": {
+        "name": "Wireframe Male (Boy)",
+        "external_id": 27
+      },
+      "3": {
+        "name": "Donkey Kong",
+        "external_id": 1
+      },
+      "30": {
+        "name": "Wireframe Female (Girl)",
+        "external_id": 28
+      },
+      "31": {
+        "name": "Giga Bowser",
+        "external_id": 29
+      },
+      "32": {
+        "name": "Sandbag",
+        "external_id": 31
+      },
+      "4": {
+        "name": "Kirby",
+        "external_id": 4
+      },
+      "5": {
+        "name": "Bowser",
+        "external_id": 5
+      },
+      "6": {
+        "name": "Link",
+        "external_id": 6
+      },
+      "7": {
+        "name": "Sheik",
+        "external_id": 19
+      },
+      "8": {
+        "name": "Ness",
+        "external_id": 11
+      },
+      "9": {
+        "name": "Peach",
+        "external_id": 12
+      }
+    },
+    "cpu_types": {
+      "0": {
+        "name": "Stay"
+      },
+      "10": {
+        "name": "Cooperate"
+      },
+      "11": {
+        "name": "splwlink (Bomb-Fest Event Link)"
+      },
+      "12": {
+        "name": "splwsamus (Bomb-Fest Event Samus)"
+      },
+      "13": {
+        "name": "evzelda (Hide 'n' Sheik Event Zelda)"
+      },
+      "14": {
+        "name": "noact"
+      },
+      "16": {
+        "name": "Air"
+      },
+      "17": {
+        "name": "Item"
+      },
+      "18": {
+        "name": "Guard Edge"
+      },
+      "2": {
+        "name": "Escape"
+      },
+      "20": {
+        "name": "Cooperative"
+      },
+      "21": {
+        "name": "Coop 2"
+      },
+      "22": {
+        "name": "Normal Variant"
+      },
+      "23": {
+        "name": "Multi-Man Melee AI"
+      },
+      "24": {
+        "name": "Escape + Attack"
+      },
+      "25": {
+        "name": "Walk + Attack"
+      },
+      "26": {
+        "name": "Stay + Attack"
+      },
+      "3": {
+        "name": "Jump"
+      },
+      "4": {
+        "name": "Normal"
+      },
+      "5": {
+        "name": "Manual"
+      },
+      "6": {
+        "name": "Nana"
+      },
+      "7": {
+        "name": "Defensive"
+      },
+      "8": {
+        "name": "Struggle"
+      },
+      "9": {
+        "name": "Freak"
+      }
+    },
+    "elements": {
+      "0": {
+        "name": "Normal"
+      },
+      "1": {
+        "name": "Fire"
+      },
+      "10": {
+        "name": "Cape"
+      },
+      "11": {
+        "name": "Empty"
+      },
+      "12": {
+        "name": "Disable"
+      },
+      "13": {
+        "name": "Darkness"
+      },
+      "14": {
+        "name": "Screw Attack"
+      },
+      "15": {
+        "name": "Lip's Stick"
+      },
+      "2": {
+        "name": "Electric"
+      },
+      "3": {
+        "name": "Slash"
+      },
+      "4": {
+        "name": "Coin"
+      },
+      "6": {
+        "name": "Sleep (103 frames)"
+      },
+      "7": {
+        "name": "Sleep (412 frames)"
+      },
+      "8": {
+        "name": "Grounded"
+      },
+      "9": {
+        "name": "Grounded"
+      }
+    },
+    "items": {
+      "0": {
+        "name": "Capsule"
+      },
+      "1": {
+        "name": "Box"
+      },
+      "10": {
+        "name": "Starman"
+      },
+      "11": {
+        "name": "Home-Run Bat"
+      },
+      "12": {
+        "name": "Beam Sword"
+      },
+      "13": {
+        "name": "Parasol"
+      },
+      "14": {
+        "name": "Green Shell"
+      },
+      "15": {
+        "name": "Red Shell"
+      },
+      "16": {
+        "name": "Ray Gun"
+      },
+      "17": {
+        "name": "Freezie"
+      },
+      "18": {
+        "name": "Food"
+      },
+      "19": {
+        "name": "Proximity Mine"
+      },
+      "2": {
+        "name": "Barrel"
+      },
+      "20": {
+        "name": "Flipper"
+      },
+      "21": {
+        "name": "Super Scope"
+      },
+      "22": {
+        "name": "Star Rod"
+      },
+      "23": {
+        "name": "Lip's Stick"
+      },
+      "24": {
+        "name": "Fan"
+      },
+      "25": {
+        "name": "Fire Flower"
+      },
+      "26": {
+        "name": "Super Mushroom"
+      },
+      "27": {
+        "name": "Mini Mushroom"
+      },
+      "29": {
+        "name": "Warp Star"
+      },
+      "3": {
+        "name": "Egg"
+      },
+      "30": {
+        "name": "Screw Attack"
+      },
+      "31": {
+        "name": "Bunny Hood"
+      },
+      "32": {
+        "name": "Metal Box"
+      },
+      "33": {
+        "name": "Cloaking Device"
+      },
+      "34": {
+        "name": "Poké Ball"
+      },
+      "4": {
+        "name": "Party Ball"
+      },
+      "5": {
+        "name": "Barrel Cannon"
+      },
+      "6": {
+        "name": "Bob-omb"
+      },
+      "7": {
+        "name": "Mr. Saturn"
+      },
+      "8": {
+        "name": "Heart Container"
+      },
+      "9": {
+        "name": "Maxim Tomato"
+      }
+    },
+    "menus": {
+      "0": {
+        "name": "Title Screen (Press Start)"
+      },
+      "1": {
+        "name": "Reloads menu from language change? (brings to language change selection and saves)"
+      },
+      "10": {
+        "name": "Camera Mode"
+      },
+      "11": {
+        "name": "Trophy Gallery"
+      },
+      "12": {
+        "name": "Trophy Lottery"
+      },
+      "13": {
+        "name": "Trophy Collection"
+      },
+      "14": {
+        "name": "Starts a match (with the debug menu configurations?)"
+      },
+      "15": {
+        "name": "Target Test"
+      },
+      "16": {
+        "name": "Super Sudden Death"
+      },
+      "17": {
+        "name": "Invisible Melee"
+      },
+      "18": {
+        "name": "Slo-Mo Melee"
+      },
+      "19": {
+        "name": "Lightning Melee"
+      },
+      "2": {
+        "name": "VS mode character select"
+      },
+      "20": {
+        "name": "\"A new foe has appeared!\" (Ganon with sword, freezes if you try to progress, ID from debug?)"
+      },
+      "21": {
+        "name": "Classic Mode trophy acquisition & credits (C.Falcon, ID from debug?)"
+      },
+      "22": {
+        "name": "Adventure Mode trophy acquisition & credits (C.Falcon, ID from debug?)"
+      },
+      "23": {
+        "name": "All-Star Mode trophy acquisition & credits (C.Falcon, ID from debug?)"
+      },
+      "24": {
+        "name": "Intro video"
+      },
+      "25": {
+        "name": "Cycles through Adventure Mode cinematics"
+      },
+      "26": {
+        "name": "Character trophy acquisition (no credits) (uses All-Star trophy) (C.Falcon, ID from debug?)"
+      },
+      "27": {
+        "name": "Tournament Menu"
+      },
+      "28": {
+        "name": "Training Mode"
+      },
+      "29": {
+        "name": "Tiny Melee"
+      },
+      "3": {
+        "name": "Classic Mode"
+      },
+      "30": {
+        "name": "Giant Melee"
+      },
+      "31": {
+        "name": "Stamina Mode"
+      },
+      "32": {
+        "name": "Home-Run Contest"
+      },
+      "33": {
+        "name": "10-Man Melee"
+      },
+      "34": {
+        "name": "100-Man Melee"
+      },
+      "35": {
+        "name": "3-Minute Melee"
+      },
+      "36": {
+        "name": "15-Minute Melee"
+      },
+      "37": {
+        "name": "Endless Melee"
+      },
+      "38": {
+        "name": "Cruel Melee"
+      },
+      "39": {
+        "name": "\"Enable Progressive Scan Display?\""
+      },
+      "4": {
+        "name": "Adventure Mode"
+      },
+      "40": {
+        "name": "Reboot"
+      },
+      "41": {
+        "name": "Memory Card Overwrite Confirmation"
+      },
+      "42": {
+        "name": "Fixed-Camera Mode"
+      },
+      "43": {
+        "name": "Loads Event Match 1 (Match ID from the debug menu?)"
+      },
+      "44": {
+        "name": "Single-Button Mode"
+      },
+      "5": {
+        "name": "All-Star Mode"
+      },
+      "6": {
+        "name": "Debug Menu"
+      },
+      "7": {
+        "name": "Master Sound Test"
+      },
+      "8": {
+        "name": "Looks like regular VS mode, but actually cycles through many different character select screens"
+      },
+      "9": {
+        "name": "Black Screen...?"
+      }
+    },
+    "music": {
+      "0": {
+        "name": "All-Star Rest Area",
+        "filename": "1p_qk"
+      },
+      "1": {
+        "name": "Fire Emblem",
+        "filename": "akaneia"
+      },
+      "10": {
+        "name": "1P Mode Fanfare 1",
+        "filename": "ff_1p01"
+      },
+      "11": {
+        "name": "1P Mode Fanfare 2",
+        "filename": "ff_1p02"
+      },
+      "12": {
+        "name": "Unused Bad Fanfare",
+        "filename": "ff_bad"
+      },
+      "13": {
+        "name": "Donkey Kong Victory Theme",
+        "filename": "ff_dk"
+      },
+      "14": {
+        "name": "Fire Emblem Victory Theme",
+        "filename": "ff_emb"
+      },
+      "15": {
+        "name": "Game & Watch Victory Theme",
+        "filename": "ff_flat"
+      },
+      "16": {
+        "name": "Star Fox Victory Theme",
+        "filename": "ff_fox"
+      },
+      "17": {
+        "name": "F-Zero Victory Theme",
+        "filename": "ff_fzero"
+      },
+      "18": {
+        "name": "Unused Good Fanfare",
+        "filename": "ff_good"
+      },
+      "19": {
+        "name": "Ice Climber Victory Theme",
+        "filename": "ff_ice"
+      },
+      "2": {
+        "name": "Balloon Fight",
+        "filename": "baloon"
+      },
+      "20": {
+        "name": "Kirby Victory Theme",
+        "filename": "ff_kirby"
+      },
+      "21": {
+        "name": "Legend of Zelda Victory Theme",
+        "filename": "ff_link"
+      },
+      "22": {
+        "name": "Super Mario Victory Theme",
+        "filename": "ff_mario"
+      },
+      "23": {
+        "name": "Earthbound Victory Theme",
+        "filename": "ff_ness"
+      },
+      "24": {
+        "name": "Pokemon Victory Theme",
+        "filename": "ff_poke"
+      },
+      "25": {
+        "name": "Metroid Victory Theme",
+        "filename": "ff_samus"
+      },
+      "26": {
+        "name": "Unused Fanfare 1",
+        "filename": "ff_step1"
+      },
+      "27": {
+        "name": "Unused Fanfare 2",
+        "filename": "ff_step2"
+      },
+      "28": {
+        "name": "Unused Fanfare 3",
+        "filename": "ff_step3"
+      },
+      "29": {
+        "name": "Yoshi Victory Theme",
+        "filename": "ff_yoshi"
+      },
+      "3": {
+        "name": "Big Blue",
+        "filename": "bigblue"
+      },
+      "30": {
+        "name": "Flat Zone",
+        "filename": "flatzone"
+      },
+      "31": {
+        "name": "Fourside",
+        "filename": "fourside"
+      },
+      "32": {
+        "name": "Game Over",
+        "filename": "gameover"
+      },
+      "33": {
+        "name": "Kongo Jungle",
+        "filename": "garden"
+      },
+      "34": {
+        "name": "Great Bay",
+        "filename": "greatbay"
+      },
+      "35": {
+        "name": "Green Greens",
+        "filename": "greens"
+      },
+      "36": {
+        "name": "How to Play (video audio)",
+        "filename": "howto"
+      },
+      "37": {
+        "name": "How to Play",
+        "filename": "howto_s"
+      },
+      "38": {
+        "name": "Multi-Man Melee 1",
+        "filename": "hyaku"
+      },
+      "39": {
+        "name": "Multi-Man Melee 2",
+        "filename": "hyaku2"
+      },
+      "4": {
+        "name": "Princess Peach's Castle",
+        "filename": "castle"
+      },
+      "40": {
+        "name": "Icicle Mountain",
+        "filename": "icemt"
+      },
+      "41": {
+        "name": "Mushroom Kingdom",
+        "filename": "inis1_01"
+      },
+      "42": {
+        "name": "Mushroom Kingdom (Finale)",
+        "filename": "inis1_02"
+      },
+      "43": {
+        "name": "Mushroom Kingdom II",
+        "filename": "inis2_01"
+      },
+      "44": {
+        "name": "Mushroom Kingdom II (Finale)",
+        "filename": "inis2_02"
+      },
+      "45": {
+        "name": "Classic Fanfare",
+        "filename": "intro_es"
+      },
+      "46": {
+        "name": "Adventure Fanfare",
+        "filename": "intro_nm"
+      },
+      "47": {
+        "name": "Hammer Theme",
+        "filename": "item_h"
+      },
+      "48": {
+        "name": "Star Theme",
+        "filename": "item_s"
+      },
+      "49": {
+        "name": "Fountain of Dreams",
+        "filename": "izumi"
+      },
+      "5": {
+        "name": "Continue",
+        "filename": "continue"
+      },
+      "50": {
+        "name": "Jungle Japes",
+        "filename": "kongo"
+      },
+      "51": {
+        "name": "Brinstar Depths",
+        "filename": "kraid"
+      },
+      "52": {
+        "name": "Main Menu (Default)",
+        "filename": "menu01"
+      },
+      "53": {
+        "name": "Lottery",
+        "filename": "menu02"
+      },
+      "54": {
+        "name": "Main Menu (Alternate)",
+        "filename": "menu3"
+      },
+      "55": {
+        "name": "Mach Rider",
+        "filename": "mrider"
+      },
+      "56": {
+        "name": "Mute City",
+        "filename": "mutecity"
+      },
+      "57": {
+        "name": "Kongo Jungle N64",
+        "filename": "old_dk"
+      },
+      "58": {
+        "name": "Dream Land 64",
+        "filename": "old_kb"
+      },
+      "59": {
+        "name": "Yoshi's Island 64",
+        "filename": "old_ys"
+      },
+      "6": {
+        "name": "Corneria",
+        "filename": "corneria"
+      },
+      "60": {
+        "name": "Onett",
+        "filename": "onetto"
+      },
+      "61": {
+        "name": "Mother 2",
+        "filename": "onetto2"
+      },
+      "62": {
+        "name": "Opening (video audio)",
+        "filename": "opening"
+      },
+      "63": {
+        "name": "Battle Theme (Pokemon)",
+        "filename": "pokesta"
+      },
+      "64": {
+        "name": "Pokemon Stadium",
+        "filename": "pstadium"
+      },
+      "65": {
+        "name": "Poke Floats",
+        "filename": "pura"
+      },
+      "66": {
+        "name": "Rainbow Cruise",
+        "filename": "rcruise"
+      },
+      "67": {
+        "name": "Info Fanfare 1",
+        "filename": "s_info1"
+      },
+      "68": {
+        "name": "Info Fanfare 2",
+        "filename": "s_info2"
+      },
+      "69": {
+        "name": "Info Fanfare 3",
+        "filename": "s_info3"
+      },
+      "7": {
+        "name": "Dr. Mario",
+        "filename": "docmari"
+      },
+      "70": {
+        "name": "Trophy Fanfare",
+        "filename": "s_new1"
+      },
+      "71": {
+        "name": "Unused Fanfare",
+        "filename": "s_new2"
+      },
+      "72": {
+        "name": "Challenger Approaching",
+        "filename": "s_newcom"
+      },
+      "73": {
+        "name": "Unused Song (Hammer Theme)",
+        "filename": "s_select"
+      },
+      "74": {
+        "name": "Saria's Theme",
+        "filename": "saria"
+      },
+      "75": {
+        "name": "Temple",
+        "filename": "shrine"
+      },
+      "76": {
+        "name": "Brinstar Escape",
+        "filename": "siren"
+      },
+      "77": {
+        "name": "Super Mario Bros. 3",
+        "filename": "smari3"
+      },
+      "78": {
+        "name": "Final Destination",
+        "filename": "sp_end"
+      },
+      "79": {
+        "name": "Giga Bowser",
+        "filename": "sp_giga"
+      },
+      "8": {
+        "name": "Ending Fanfare",
+        "filename": "ending"
+      },
+      "80": {
+        "name": "Metal Battle",
+        "filename": "sp_metal"
+      },
+      "81": {
+        "name": "Battlefield (Fighting Wire Frames)",
+        "filename": "sp_zako"
+      },
+      "82": {
+        "name": "Special Movie (video audio)",
+        "filename": "swm_15min"
+      },
+      "83": {
+        "name": "Targets!",
+        "filename": "target"
+      },
+      "84": {
+        "name": "Venom",
+        "filename": "venom"
+      },
+      "85": {
+        "name": "Metal Mario Cutscene",
+        "filename": "vl_battle"
+      },
+      "86": {
+        "name": "Luigi Adventure Cutscene",
+        "filename": "vl_castle"
+      },
+      "87": {
+        "name": "Corneria Adventure Cutscene",
+        "filename": "vl_corneria"
+      },
+      "88": {
+        "name": "Space Adventure Cutscene",
+        "filename": "vl_cosmos"
+      },
+      "89": {
+        "name": "Bowser Destroyed Cutscene",
+        "filename": "vl_figure1"
+      },
+      "9": {
+        "name": "Demo Fanfare (Unused)",
+        "filename": "famidemo"
+      },
+      "90": {
+        "name": "Giga Bowser Destroyed Cutscene",
+        "filename": "vl_figure2"
+      },
+      "91": {
+        "name": "F-Zero Adventure Cutscene",
+        "filename": "vl_fzero"
+      },
+      "92": {
+        "name": "Giga Bowser Cutscene",
+        "filename": "vl_last_v2"
+      },
+      "93": {
+        "name": "Tournament Mode 1",
+        "filename": "vs_hyou1"
+      },
+      "94": {
+        "name": "Tournament Mode 2",
+        "filename": "vs_hyou2"
+      },
+      "95": {
+        "name": "Yoshi's Island",
+        "filename": "yorster"
+      },
+      "96": {
+        "name": "Yoshi's Story",
+        "filename": "ystory"
+      },
+      "97": {
+        "name": "Brinstar",
+        "filename": "zebes"
+      }
+    },
+    "stages": {
+      "10": {
+        "name": "Yoshi's Story"
+      },
+      "11": {
+        "name": "Yoshi's Island"
+      },
+      "12": {
+        "name": "Fountain of Dreams"
+      },
+      "13": {
+        "name": "Green Greens"
+      },
+      "14": {
+        "name": "Corneria"
+      },
+      "15": {
+        "name": "Venom"
+      },
+      "16": {
+        "name": "Pokemon Stadium"
+      },
+      "17": {
+        "name": "Poke Floats"
+      },
+      "18": {
+        "name": "Mute City"
+      },
+      "19": {
+        "name": "Big Blue"
+      },
+      "2": {
+        "name": "Princess Peach's Castle"
+      },
+      "20": {
+        "name": "Onett"
+      },
+      "21": {
+        "name": "Fourside"
+      },
+      "22": {
+        "name": "Icicle Mountain"
+      },
+      "24": {
+        "name": "Mushroom Kingdom"
+      },
+      "25": {
+        "name": "Mushroom Kingdom II"
+      },
+      "27": {
+        "name": "Flat Zone"
+      },
+      "28": {
+        "name": "Dream Land (N64)"
+      },
+      "29": {
+        "name": "Yoshi's Island (N64)"
+      },
+      "3": {
+        "name": "Rainbow Cruise"
+      },
+      "30": {
+        "name": "Kongo Jungle (N64)"
+      },
+      "31": {
+        "name": "Battlefield"
+      },
+      "32": {
+        "name": "Final Destination"
+      },
+      "4": {
+        "name": "Kongo Jungle"
+      },
+      "5": {
+        "name": "Jungle Japes"
+      },
+      "6": {
+        "name": "Great Bay"
+      },
+      "7": {
+        "name": "Hyrule Temple"
+      },
+      "8": {
+        "name": "Brinstar"
+      },
+      "9": {
+        "name": "Brinstar Depths"
+      }
+    },
+    "status_effects": {
+      "1": {
+        "name": "Stamina",
+        "bitmask": 1
+      },
+      "128": {
+        "name": "Vibration Setting On",
+        "bitmask": 128
+      },
+      "16": {
+        "name": "Metal Icon",
+        "bitmask": 16
+      },
+      "2": {
+        "name": "No Character Voice",
+        "bitmask": 2
+      },
+      "32": {
+        "name": "Metal Character",
+        "bitmask": 32
+      },
+      "4": {
+        "name": "Low Gravity",
+        "bitmask": 4
+      },
+      "64": {
+        "name": "Unknown / Unused",
+        "bitmask": 64
+      },
+      "8": {
+        "name": "Invisible",
+        "bitmask": 8
+      }
+    }
+  },
+  "cross_reference": {
+    "match.stage": "stages",
+    "player.N.card.character": "characters_external",
+    "player.N.character": "characters_external",
+    "player.N.entity.action_state": "action_states",
+    "player.N.entity.character": "characters_internal",
+    "player.N.select.character": "characters_external",
+    "stage.id": "stages"
+  }
+}

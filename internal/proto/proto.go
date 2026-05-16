@@ -7,7 +7,7 @@
 //	  { "type": "hello", "protocol": "1", "subscribe": [...] }
 //
 //	← server→client
-//	  { "type": "welcome", "protocol": "1", "game": "...", "mapVersion": "...", "frame": N }
+//	  { "type": "welcome", "protocol": "1", "game": "...", "mapVersion": "...", "lookupsVersion": "...", "frame": N }
 //	  { "type": "snapshot", "frame": N, "values": { path: value, ... } }
 //	  { "type": "delta",    "frame": N, "values": { path: newValue, ... } }
 //	  { "type": "attach",   "process": "...", "pid": N }
@@ -32,10 +32,11 @@ type Message struct {
 	Type string `json:"type"`
 
 	// Common to most server→client frames.
-	Protocol   string `json:"protocol,omitempty"`
-	Game       string `json:"game,omitempty"`
-	MapVersion string `json:"mapVersion,omitempty"`
-	Frame      uint64 `json:"frame,omitempty"`
+	Protocol       string `json:"protocol,omitempty"`
+	Game           string `json:"game,omitempty"`
+	MapVersion     string `json:"mapVersion,omitempty"`
+	LookupsVersion string `json:"lookupsVersion,omitempty"`
+	Frame          uint64 `json:"frame,omitempty"`
 
 	// hello (client→server)
 	Subscribe []string `json:"subscribe,omitempty"`
