@@ -1,10 +1,12 @@
-// m-protocold milestone 3 spike: load embedded memory map, attach to
-// Dolphin, run a diff engine at ~60Hz. First poll after attach emits a
-// full snapshot (one line per field); subsequent ticks emit only the
-// fields whose values changed. Empty ticks are silent. See docs/plan.md.
+// m-protocold milestone 4 spike: load embedded memory map, attach to
+// Dolphin, run a diff engine at ~60Hz, and broadcast snapshot/delta
+// frames over a local WebSocket to a single connected client. Stdout
+// also continues to receive a debug-friendly stream of the same data.
+// See docs/plan.md.
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -18,6 +20,7 @@ import (
 	"github.com/gainge/m-protocol/internal/engine"
 	"github.com/gainge/m-protocol/internal/memmap"
 	"github.com/gainge/m-protocol/internal/osmem"
+	"github.com/gainge/m-protocol/internal/proto"
 )
 
 const pollInterval = time.Second / 60
@@ -25,6 +28,8 @@ const pollInterval = time.Second / 60
 func main() {
 	mapPath := flag.String("map", "",
 		"path to memory map JSON file (default: embedded)")
+	listenAddr := flag.String("listen", "127.0.0.1:43501",
+		"address to bind the WebSocket server")
 	flag.Parse()
 
 	log.SetFlags(log.Ltime)
@@ -35,15 +40,30 @@ func main() {
 		log.Fatalf("load map: %v", err)
 	}
 	direct := m.DirectFields()
-	log.Printf("loaded map %s (%s): %d total fields, %d direct, %d pointer",
-		m.GameID, source, len(m.Fields), len(direct), m.PointerFieldCount())
+	log.Printf("loaded map %s v%s (%s): %d total fields, %d direct, %d pointer",
+		m.GameID, m.Version, source, len(m.Fields), len(direct), m.PointerFieldCount())
 
-	ctx, stop := signalContext()
+	rootCtx, stop := signalContext()
 	defer stop()
+
+	// Wrap the signal channel as a context for the http server's lifecycle.
+	srvCtx, srvCancel := context.WithCancel(context.Background())
+	defer srvCancel()
+	go func() {
+		<-rootCtx
+		srvCancel()
+	}()
+
+	server := proto.NewServer(*listenAddr, m.GameID, m.Version, log.Default())
+	go func() {
+		if err := server.ListenAndServe(srvCtx); err != nil {
+			log.Printf("ws server: %v", err)
+		}
+	}()
 
 	for {
 		select {
-		case <-ctx:
+		case <-rootCtx:
 			fmt.Fprintln(os.Stderr)
 			log.Println("shutting down")
 			return
@@ -57,16 +77,20 @@ func main() {
 			} else {
 				log.Printf("attach failed: %v", err)
 			}
-			if sleepOrDone(ctx, time.Second) {
+			if sleepOrDone(rootCtx, time.Second) {
 				return
 			}
 			continue
 		}
 
 		log.Printf("attached: pid=%d base=0x%x", handle.PID(), handle.BaseAddress())
+		server.OnAttach(processNameOf(handle), handle.PID())
+
 		eng := engine.New(handle, direct)
-		runSession(ctx, handle, eng)
+		runSession(rootCtx, handle, eng, server)
+
 		_ = handle.Close()
+		server.OnDetach()
 		log.Println("detached")
 	}
 }
@@ -80,10 +104,18 @@ func loadMap(path string) (*memmap.Map, string, error) {
 	return m, path, err
 }
 
-// runSession polls until the handle is dead or shutdown is signaled.
-// The first poll yields the full snapshot; subsequent polls yield only
-// per-tick deltas.
-func runSession(done <-chan struct{}, h osmem.Handle, eng *engine.Engine) {
+// processNameOf returns a display string for the attached emulator.
+// osmem doesn't surface the process name yet — milestone 4 reports a
+// placeholder; future milestones can plumb it through.
+func processNameOf(_ osmem.Handle) string {
+	return "Dolphin"
+}
+
+// runSession polls the engine at ~60Hz and forwards results to both
+// stdout (for local debugging) and the WS server (for connected
+// consumers). The first successful poll after attach is treated as a
+// full snapshot; subsequent polls produce only per-tick deltas.
+func runSession(done <-chan struct{}, h osmem.Handle, eng *engine.Engine, server *proto.Server) {
 	ticker := time.NewTicker(pollInterval)
 	defer ticker.Stop()
 
@@ -106,30 +138,25 @@ func runSession(done <-chan struct{}, h osmem.Handle, eng *engine.Engine) {
 		errs := eng.Errors()
 
 		if !seenInitial {
-			// First successful read of *anything* draws the snapshot line.
-			// Until we've actually read something, keep silent — the snapshot
-			// would otherwise be partial during transient mid-attach errors.
 			if len(changes) > 0 {
 				printSnapshot(changes, len(errs))
+				server.OnSnapshot(tick, valuesOf(changes))
 				seenInitial = true
 			} else if len(errs) > 0 && tick%60 == 0 {
-				// Once a second while still waiting for a successful read.
 				log.Printf("still no readable fields: %d errors (sample: %v)",
 					len(errs), errs[0].Err)
 			}
 			continue
 		}
 
-		// Steady state. The first time a previously-failing field reads
-		// successfully it shows up here with First=true (effectively a
-		// late-arriving snapshot entry); subsequent updates are deltas.
-		// Both are interesting, both print.
-		for _, c := range changes {
-			fmt.Printf("tick=%d %s=%s\n", tick, c.Field.Name, formatValue(c.Value))
+		// Steady state.
+		if len(changes) > 0 {
+			for _, c := range changes {
+				fmt.Printf("tick=%d %s=%s\n", tick, c.Field.Name, formatValue(c.Value))
+			}
+			server.OnDelta(tick, valuesOf(changes))
 		}
 		if len(errs) > 0 && tick%60 == 0 {
-			// One-line, once-a-second summary so persistent error storms
-			// (e.g. emulator state transition) are visible without flooding.
 			log.Printf("tick=%d read errors: %d (sample: %v)", tick, len(errs), errs[0].Err)
 		}
 	}
@@ -141,6 +168,14 @@ func printSnapshot(changes []engine.Change, errCount int) {
 		fmt.Printf("snapshot %s=%s\n", c.Field.Name, formatValue(c.Value))
 	}
 	log.Println("snapshot complete")
+}
+
+func valuesOf(changes []engine.Change) map[string]any {
+	out := make(map[string]any, len(changes))
+	for _, c := range changes {
+		out[c.Field.Name] = c.Value
+	}
+	return out
 }
 
 func formatValue(v any) string {

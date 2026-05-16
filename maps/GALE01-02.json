@@ -1945,5 +1945,6 @@
     }
   ],
   "gameId": "GALE01-02",
-  "source": "../btt-input-history/modules/games/GALE01-2.lua"
+  "source": "../btt-input-history/modules/games/GALE01-2.lua",
+  "version": "2026-05-15"
 }

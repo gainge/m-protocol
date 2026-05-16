@@ -113,10 +113,11 @@ type Field struct {
 
 // Map is a parsed memory map document.
 type Map struct {
-	GameID string
-	Name   string
-	Source string
-	Fields []Field
+	GameID  string
+	Name    string
+	Source  string
+	Version string // identifier shipped in welcome.mapVersion; "unknown" if absent
+	Fields  []Field
 }
 
 // rawJSONField mirrors the on-disk schema. Addresses and offsets are
@@ -131,10 +132,11 @@ type rawJSONField struct {
 }
 
 type rawJSONDoc struct {
-	GameID string         `json:"gameId"`
-	Name   string         `json:"name"`
-	Source string         `json:"source"`
-	Fields []rawJSONField `json:"fields"`
+	GameID  string         `json:"gameId"`
+	Name    string         `json:"name"`
+	Source  string         `json:"source"`
+	Version string         `json:"version,omitempty"`
+	Fields  []rawJSONField `json:"fields"`
 }
 
 // Load parses a JSON memory map from disk.
@@ -151,7 +153,16 @@ func parse(data []byte, source string) (*Map, error) {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, fmt.Errorf("parse %s: %w", source, err)
 	}
-	m := &Map{GameID: raw.GameID, Name: raw.Name, Source: raw.Source}
+	version := raw.Version
+	if version == "" {
+		version = "unknown"
+	}
+	m := &Map{
+		GameID:  raw.GameID,
+		Name:    raw.Name,
+		Source:  raw.Source,
+		Version: version,
+	}
 	for i, rf := range raw.Fields {
 		f, err := convertField(rf, true)
 		if err != nil {
