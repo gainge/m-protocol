@@ -132,7 +132,7 @@ func findGCBase(process windows.Handle) (uintptr, error) {
 		}
 
 		if info.RegionSize >= gcRAMRegionMin && info.Type == memMapped {
-			if isResident(process, info.BaseAddress) {
+			if regionUsable(process, info.BaseAddress) {
 				return info.BaseAddress, nil
 			}
 		}
@@ -159,6 +159,30 @@ func isResident(process windows.Handle, addr uintptr) bool {
 	}
 	// Bit 0 of VirtualAttributes is the Valid flag.
 	return info.VirtualAttributes&1 == 1
+}
+
+// regionUsable probes residency at several offsets spanning the
+// GameCube main-RAM window (24 MB at offset 0) of a candidate region.
+// Probing only the first page (the original isResident behavior) is too
+// permissive: when Dolphin is running but not currently emulating, the
+// virtual reservation can persist with a resident-looking first page
+// while most of the body is decommitted or stale, which then yields
+// endless ERROR_PARTIAL_COPY at read time. Requiring every probe to be
+// resident rejects those regions and keeps scanning for a live one.
+func regionUsable(process windows.Handle, base uintptr) bool {
+	probeOffsets := [...]uintptr{
+		0,
+		0x100000,  // 1 MB
+		0x800000,  // 8 MB
+		0x1000000, // 16 MB
+		0x1700000, // 23 MB (near end of MEM1)
+	}
+	for _, off := range probeOffsets {
+		if !isResident(process, base+off) {
+			return false
+		}
+	}
+	return true
 }
 
 func (h *winHandle) ReadBytes(gcAddr uint32, n int) ([]byte, error) {

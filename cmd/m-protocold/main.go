@@ -23,7 +23,18 @@ import (
 	"github.com/gainge/m-protocol/internal/proto"
 )
 
-const pollInterval = time.Second / 60
+const (
+	pollInterval = time.Second / 60
+
+	// staleRegionTicks is the number of consecutive polls where every
+	// field errors before we treat the cached GC RAM base as stale and
+	// force a re-attach. Dolphin emits brief bursts of ERROR_PARTIAL_COPY
+	// at game boot/shutdown that we want to ride out; a persistent run
+	// of all-errors instead signals the host-side mapping has shifted
+	// underneath us (idle Dolphin → game start, or game stop without a
+	// process exit). At ~60Hz this is roughly two seconds.
+	staleRegionTicks = 120
+)
 
 func main() {
 	mapPath := flag.String("map", "",
@@ -120,8 +131,9 @@ func runSession(done <-chan struct{}, h osmem.Handle, eng *engine.Engine, server
 	defer ticker.Stop()
 
 	var (
-		tick        uint64
-		seenInitial bool
+		tick               uint64
+		seenInitial        bool
+		consecutiveBadTicks int
 	)
 	for {
 		select {
@@ -136,6 +148,24 @@ func runSession(done <-chan struct{}, h osmem.Handle, eng *engine.Engine, server
 
 		changes := eng.Poll()
 		errs := eng.Errors()
+
+		// A tick is "bad" when every field errored. Persistent runs of
+		// these mean the cached GC RAM base no longer points at a live
+		// region — bail out and let the outer loop re-Attach.
+		if len(changes) == 0 && len(errs) > 0 {
+			consecutiveBadTicks++
+		} else {
+			consecutiveBadTicks = 0
+		}
+		if consecutiveBadTicks >= staleRegionTicks {
+			sample := "(none)"
+			if len(errs) > 0 {
+				sample = fmt.Sprintf("%v", errs[0].Err)
+			}
+			log.Printf("tick=%d cached region appears stale (%d consecutive all-error polls, sample: %s); re-attaching",
+				tick, consecutiveBadTicks, sample)
+			return
+		}
 
 		if !seenInitial {
 			if len(changes) > 0 {
