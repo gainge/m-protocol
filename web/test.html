@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>m-protocol dev console</title>
+<style>
+  body { font-family: ui-monospace, Consolas, monospace; margin: 1rem; background: #111; color: #ddd; }
+  h1 { font-size: 1rem; margin: 0 0 0.5rem; }
+  #status { padding: 0.25rem 0.5rem; border-radius: 3px; display: inline-block; }
+  .status-open      { background: #2a4; color: #000; }
+  .status-closed    { background: #a22; color: #fff; }
+  .status-connecting{ background: #aa2; color: #000; }
+  .row { margin: 0.25rem 0; }
+  .row label { display: inline-block; min-width: 7rem; color: #888; }
+  .row input { background: #000; color: #ddd; border: 1px solid #444; padding: 0.15rem 0.35rem; font: inherit; width: 32rem; }
+  .stats { color: #888; font-size: 12px; margin: 0.25rem 0 0.5rem; }
+  #log { white-space: pre-wrap; font-size: 12px; line-height: 1.4; background: #000; padding: 0.5rem; border-radius: 3px; max-height: 65vh; overflow-y: auto; }
+  .recv   { color: #8df; }
+  .sent   { color: #fc6; }
+  .info   { color: #888; }
+  .err    { color: #f66; }
+  .lagged { color: #f88; font-weight: bold; }
+</style>
+</head>
+<body>
+<h1>m-protocol dev console &mdash; <span id="status" class="status-connecting">connecting…</span></h1>
+<div class="row">
+  <label>Subscribe</label>
+  <input id="sub" placeholder='e.g. "match.*,player.1.*" (default "*")'>
+  <button id="reconnect">reconnect</button>
+</div>
+<div class="stats" id="stats">snapshots: 0 · deltas: 0 · lagged-events: 0 · paths-seen: 0</div>
+<div id="log"></div>
+
+<script>
+const ENDPOINT = "ws://127.0.0.1:43501/ws";
+
+const $log = document.getElementById("log");
+const $status = document.getElementById("status");
+const $stats = document.getElementById("stats");
+const $sub = document.getElementById("sub");
+const $reconnect = document.getElementById("reconnect");
+
+// Prefill subscription from ?sub=match.*,player.1.* etc.
+const params = new URLSearchParams(location.search);
+$sub.value = params.get("sub") || "*";
+
+let ws = null;
+let stats = { snapshots: 0, deltas: 0, lagged: 0, paths: new Set() };
+
+function setStatus(text, cls) {
+  $status.textContent = text;
+  $status.className = cls;
+}
+function logLine(text, cls) {
+  const ts = new Date().toISOString().slice(11, 23);
+  $log.textContent += `[${ts}] ${text}\n`;
+  $log.scrollTop = $log.scrollHeight;
+}
+function renderStats() {
+  $stats.textContent = `snapshots: ${stats.snapshots} · deltas: ${stats.deltas} · lagged-events: ${stats.lagged} · paths-seen: ${stats.paths.size}`;
+}
+
+function connect() {
+  if (ws) {
+    try { ws.close(); } catch (_) {}
+  }
+  stats = { snapshots: 0, deltas: 0, lagged: 0, paths: new Set() };
+  renderStats();
+
+  const subscribe = $sub.value.split(",").map(s => s.trim()).filter(Boolean);
+  logLine(`connecting to ${ENDPOINT} with subscribe=${JSON.stringify(subscribe)}`, "info");
+  setStatus("connecting…", "status-connecting");
+
+  ws = new WebSocket(ENDPOINT);
+  const hello = { type: "hello", protocol: "1", subscribe };
+
+  ws.addEventListener("open", () => {
+    setStatus("open", "status-open");
+    ws.send(JSON.stringify(hello));
+    logLine(`→ ${JSON.stringify(hello)}`, "sent");
+  });
+
+  ws.addEventListener("message", e => {
+    let msg;
+    try { msg = JSON.parse(e.data); }
+    catch (_) { logLine(`← (non-JSON) ${e.data}`, "err"); return; }
+
+    if (msg.type === "snapshot") {
+      const keys = Object.keys(msg.values || {});
+      stats.snapshots++;
+      keys.forEach(k => stats.paths.add(k));
+      logLine(`← snapshot frame=${msg.frame} (${keys.length} values)`, "recv");
+    } else if (msg.type === "delta") {
+      const keys = Object.keys(msg.values || {});
+      stats.deltas++;
+      keys.forEach(k => stats.paths.add(k));
+      // Tag a sample of paths so we can eyeball that the filter is honored.
+      const sample = keys.slice(0, 3).join(", ") + (keys.length > 3 ? `, +${keys.length - 3} more` : "");
+      logLine(`← delta frame=${msg.frame} (${keys.length}) [${sample}]`, "recv");
+    } else if (msg.type === "lagged") {
+      stats.lagged++;
+      logLine(`← lagged: dropped ${msg.dropped} frame(s)`, "lagged");
+    } else {
+      logLine(`← ${JSON.stringify(msg)}`, "recv");
+    }
+    renderStats();
+  });
+
+  ws.addEventListener("close", e => {
+    setStatus(`closed (${e.code})`, "status-closed");
+    logLine(`closed: code=${e.code} reason=${e.reason || "(none)"} clean=${e.wasClean}`, "err");
+  });
+
+  ws.addEventListener("error", () => {
+    logLine("connection error", "err");
+  });
+}
+
+$reconnect.addEventListener("click", connect);
+$sub.addEventListener("keydown", e => { if (e.key === "Enter") connect(); });
+connect();
+</script>
+</body>
+</html>

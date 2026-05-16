@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>m-protocol reference consumer</title>
+<style>
+  :root {
+    --bg: #0c0d10;
+    --panel: #16181d;
+    --panel-2: #1d2127;
+    --line: #2a2f37;
+    --text: #d6d9df;
+    --muted: #7d8694;
+    --accent: #4ea1ff;
+    --good: #4cd964;
+    --warn: #ffcc00;
+    --bad: #ff4d4f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 1.25rem;
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    background: var(--bg); color: var(--text);
+  }
+  header {
+    display: flex; align-items: baseline; gap: 1rem;
+    margin-bottom: 1rem;
+  }
+  h1 { font-size: 1.05rem; margin: 0; letter-spacing: 0.02em; }
+  h1 small { color: var(--muted); font-weight: normal; font-size: 0.85rem; margin-left: 0.5rem; }
+  #conn { font-size: 0.85rem; padding: 0.15rem 0.6rem; border-radius: 999px; }
+  #conn.s-connecting { background: #3a341a; color: var(--warn); }
+  #conn.s-open       { background: #143824; color: var(--good); }
+  #conn.s-closed     { background: #381414; color: var(--bad); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    grid-template-rows: auto auto;
+    gap: 1rem;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 0.9rem 1rem;
+  }
+  .panel h2 {
+    font-size: 0.7rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin: 0 0 0.6rem;
+  }
+  .stat-row { display: flex; gap: 1.5rem; font-variant-numeric: tabular-nums; }
+  .stat-row > div { display: flex; flex-direction: column; }
+  .stat-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  .stat-value { font-size: 1.4rem; font-weight: 600; }
+  .stat-value.muted { color: var(--muted); }
+
+  /* Stage */
+  #stage {
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+  }
+  .player-row {
+    display: grid; grid-template-columns: 1.2rem 1fr auto; gap: 0.6rem;
+    align-items: center; padding: 0.35rem 0; font-variant-numeric: tabular-nums;
+  }
+  .swatch { width: 0.9rem; height: 0.9rem; border-radius: 3px; border: 1px solid rgba(255,255,255,0.2); }
+  .player-name { font-weight: 600; }
+  .player-meta { color: var(--muted); font-size: 0.8rem; }
+  .player-pos { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+
+  /* Side panel — events */
+  #events { font-family: ui-monospace, Consolas, monospace; font-size: 12px; line-height: 1.5; max-height: 22rem; overflow-y: auto; white-space: pre-wrap; }
+  #events .ev-info   { color: var(--muted); }
+  #events .ev-attach { color: var(--good); }
+  #events .ev-detach { color: var(--warn); }
+  #events .ev-lagged { color: var(--bad); font-weight: bold; }
+  #events .ev-err    { color: var(--bad); }
+  .counters { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem 1.2rem; font-variant-numeric: tabular-nums; }
+  .counters .k { color: var(--muted); font-size: 0.75rem; }
+  .counters .v { font-size: 1.05rem; font-weight: 600; text-align: right; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>m-protocol reference consumer
+    <small id="meta">disconnected</small>
+  </h1>
+  <div id="conn" class="s-connecting">connecting…</div>
+</header>
+
+<section class="grid">
+
+  <div class="panel" style="grid-column: 1; grid-row: 1;">
+    <h2>Match</h2>
+    <div class="stat-row">
+      <div>
+        <span class="stat-label">State</span>
+        <span class="stat-value" id="match-state">—</span>
+      </div>
+      <div>
+        <span class="stat-label">Timer (frame)</span>
+        <span class="stat-value" id="match-frame">—</span>
+      </div>
+      <div>
+        <span class="stat-label">Menu</span>
+        <span class="stat-value muted" id="match-menu">—</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" style="grid-column: 1; grid-row: 2;">
+    <h2>Players (P1 / P2)</h2>
+    <canvas id="stage" width="800" height="450"></canvas>
+    <div id="player-list" style="margin-top: 0.6rem;"></div>
+  </div>
+
+  <div class="panel" style="grid-column: 2; grid-row: 1 / span 2;">
+    <h2>Stream</h2>
+    <div class="counters" style="margin-bottom: 0.8rem;">
+      <span class="k">snapshots</span><span class="v" id="cnt-snapshots">0</span>
+      <span class="k">deltas</span>   <span class="v" id="cnt-deltas">0</span>
+      <span class="k">lagged events</span><span class="v" id="cnt-lagged">0</span>
+      <span class="k">paths tracked</span><span class="v" id="cnt-paths">0</span>
+    </div>
+    <div id="events"></div>
+  </div>
+
+</section>
+
+<script>
+"use strict";
+
+// --- config -----------------------------------------------------------------
+
+const ENDPOINT = "ws://127.0.0.1:43501/ws";
+const SUBSCRIBE = ["match.*", "player.1.*", "player.2.*"];
+
+// Melee internal character IDs (per Slippi's documented mapping).
+// Verify against authoritative sources before depending on these.
+const CHARACTER_NAMES = {
+  0: "Captain Falcon", 1: "Donkey Kong", 2: "Fox",      3: "Game & Watch",
+  4: "Kirby",          5: "Bowser",      6: "Link",     7: "Luigi",
+  8: "Mario",          9: "Marth",      10: "Mewtwo",  11: "Ness",
+ 12: "Peach",         13: "Pikachu",    14: "Ice Climbers", 15: "Jigglypuff",
+ 16: "Samus",         17: "Yoshi",      18: "Zelda",   19: "Sheik",
+ 20: "Falco",         21: "Young Link", 22: "Dr. Mario", 23: "Roy",
+ 24: "Pichu",         25: "Ganondorf",
+};
+
+// In-stage X is typically ±200, Y roughly -150 to +200 across stages.
+const STAGE_X_RANGE = 250;
+const STAGE_Y_LO = -180;
+const STAGE_Y_HI = 220;
+
+// Per-port reference colors (very loosely BTT/Melee-like).
+const PORT_COLORS = ["#ff5c5c", "#4ea1ff", "#ffd23a", "#4cd964"];
+
+// --- state ------------------------------------------------------------------
+
+const state = {
+  connected: false,
+  attached: false,
+  process: null, pid: null,
+  values: Object.create(null),  // path → latest value
+  stats: { snapshots: 0, deltas: 0, lagged: 0 },
+  meta: { game: "?", mapVersion: "?", frame: 0 },
+};
+
+// --- DOM refs ---------------------------------------------------------------
+
+const $ = (id) => document.getElementById(id);
+const stage = $("stage"), ctx = stage.getContext("2d");
+
+// --- websocket --------------------------------------------------------------
+
+let ws;
+function connect() {
+  setStatus("connecting…", "s-connecting");
+  logEvent(`connecting to ${ENDPOINT}`, "info");
+  ws = new WebSocket(ENDPOINT);
+  ws.addEventListener("open", () => {
+    state.connected = true;
+    setStatus("open", "s-open");
+    ws.send(JSON.stringify({ type: "hello", protocol: "1", subscribe: SUBSCRIBE }));
+  });
+  ws.addEventListener("message", (e) => {
+    let msg;
+    try { msg = JSON.parse(e.data); } catch (_) { return; }
+    handle(msg);
+  });
+  ws.addEventListener("close", (e) => {
+    state.connected = false;
+    setStatus(`closed (${e.code})`, "s-closed");
+    logEvent(`closed: ${e.code} ${e.reason || ""}`, "err");
+    // Auto-reconnect after a short delay — daemon may have just restarted.
+    setTimeout(connect, 1500);
+  });
+  ws.addEventListener("error", () => logEvent("connection error", "err"));
+}
+
+function handle(msg) {
+  switch (msg.type) {
+    case "welcome":
+      state.meta.game = msg.game;
+      state.meta.mapVersion = msg.mapVersion;
+      state.meta.frame = msg.frame || 0;
+      renderMeta();
+      logEvent(`welcome game=${msg.game} mapVersion=${msg.mapVersion}`, "info");
+      break;
+    case "attach":
+      state.attached = true;
+      state.process = msg.process;
+      state.pid = msg.pid;
+      renderMeta();
+      logEvent(`attach pid=${msg.pid} process=${msg.process}`, "attach");
+      break;
+    case "detach":
+      state.attached = false;
+      state.process = null; state.pid = null;
+      // Keep last-known values? No — a detach generally means a new game / new state.
+      state.values = Object.create(null);
+      renderMeta();
+      renderMatch(); renderPlayers();
+      logEvent("detach", "detach");
+      break;
+    case "snapshot":
+      // A snapshot is authoritative for *visible* paths. Clear our tracked
+      // paths first so a fresh attach drops stale player.N.* values from a
+      // previous session that the new snapshot doesn't include.
+      state.values = Object.create(null);
+      mergeValues(msg.values);
+      state.meta.frame = msg.frame || state.meta.frame;
+      state.stats.snapshots++;
+      renderAll();
+      logEvent(`snapshot frame=${msg.frame} (${Object.keys(msg.values || {}).length} paths)`, "info");
+      break;
+    case "delta":
+      mergeValues(msg.values);
+      state.meta.frame = msg.frame || state.meta.frame;
+      state.stats.deltas++;
+      renderAll();
+      break;
+    case "lagged":
+      state.stats.lagged++;
+      logEvent(`lagged: dropped ${msg.dropped} frame(s)`, "lagged");
+      break;
+    default:
+      logEvent(`unknown type=${msg.type}`, "info");
+  }
+  renderCounters();
+}
+
+function mergeValues(values) {
+  if (!values) return;
+  for (const k in values) state.values[k] = values[k];
+}
+
+// --- render -----------------------------------------------------------------
+
+function setStatus(text, cls) {
+  const e = $("conn");
+  e.textContent = text;
+  e.className = cls;
+}
+function logEvent(msg, kind) {
+  const ts = new Date().toISOString().slice(11, 19);
+  const e = $("events");
+  e.textContent += `[${ts}] ${msg}\n`;
+  e.scrollTop = e.scrollHeight;
+}
+
+function renderAll() {
+  renderMeta();
+  renderMatch();
+  renderPlayers();
+}
+
+function renderMeta() {
+  const parts = [`game=${state.meta.game}`, `mapVersion=${state.meta.mapVersion}`];
+  if (state.attached) parts.push(`pid=${state.pid} (${state.process})`);
+  else parts.push("waiting for Dolphin");
+  $("meta").textContent = parts.join(" · ");
+}
+
+function renderMatch() {
+  const paused = state.values["match.paused"];
+  const playing = state.values["match.playing"];
+  const finished = state.values["match.finished"];
+  let label = "—";
+  if (finished) label = "finished";
+  else if (paused) label = "paused";
+  else if (playing) label = "playing";
+  else if (state.attached) label = "menu";
+  $("match-state").textContent = label;
+
+  const frame = state.values["match.timer.frame"];
+  $("match-frame").textContent = frame == null ? "—" : frame;
+
+  // menu.major isn't in match.* — only shown when we have a filter that
+  // includes it. Keep the slot but show a placeholder for now.
+  $("match-menu").textContent = "n/a";
+}
+
+function renderPlayers() {
+  // Player list (below stage).
+  const list = $("player-list");
+  list.innerHTML = "";
+  for (let port = 1; port <= 2; port++) {
+    const charId = state.values[`player.${port}.character`];
+    const x = state.values[`player.${port}.position_x`];
+    const y = state.values[`player.${port}.position_y`];
+    const team = state.values[`player.${port}.team`];
+
+    const row = document.createElement("div");
+    row.className = "player-row";
+
+    const swatch = document.createElement("span");
+    swatch.className = "swatch";
+    swatch.style.background = PORT_COLORS[port - 1];
+
+    const name = document.createElement("div");
+    const charName = (charId != null && CHARACTER_NAMES[charId]) || (charId != null ? `id=${charId}` : "no character");
+    name.innerHTML = `<span class="player-name">P${port}</span> <span class="player-meta">${charName}` +
+      (team != null ? ` · team ${team}` : "") + `</span>`;
+
+    const pos = document.createElement("div");
+    pos.className = "player-pos";
+    pos.textContent = (x != null && y != null)
+      ? `(${x.toFixed(1)}, ${y.toFixed(1)})`
+      : "—";
+
+    row.appendChild(swatch);
+    row.appendChild(name);
+    row.appendChild(pos);
+    list.appendChild(row);
+  }
+  drawStage();
+}
+
+function drawStage() {
+  const w = stage.width, h = stage.height;
+  ctx.fillStyle = "#1d2127";
+  ctx.fillRect(0, 0, w, h);
+
+  // Crosshairs for stage origin (0,0).
+  ctx.strokeStyle = "#2a2f37";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h);
+  ctx.moveTo(0, h * (STAGE_Y_HI / (STAGE_Y_HI - STAGE_Y_LO)));
+  ctx.lineTo(w, h * (STAGE_Y_HI / (STAGE_Y_HI - STAGE_Y_LO)));
+  ctx.stroke();
+
+  // Map game coords to canvas pixels.
+  const toPx = (gx, gy) => {
+    const px = (gx + STAGE_X_RANGE) / (STAGE_X_RANGE * 2) * w;
+    const py = (STAGE_Y_HI - gy) / (STAGE_Y_HI - STAGE_Y_LO) * h;
+    return [px, py];
+  };
+
+  for (let port = 1; port <= 2; port++) {
+    const x = state.values[`player.${port}.position_x`];
+    const y = state.values[`player.${port}.position_y`];
+    if (x == null || y == null) continue;
+
+    const [px, py] = toPx(x, y);
+    ctx.fillStyle = PORT_COLORS[port - 1];
+    ctx.beginPath();
+    ctx.arc(px, py, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#000";
+    ctx.font = "bold 11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`P${port}`, px, py);
+  }
+}
+
+function renderCounters() {
+  $("cnt-snapshots").textContent = state.stats.snapshots;
+  $("cnt-deltas").textContent    = state.stats.deltas;
+  $("cnt-lagged").textContent    = state.stats.lagged;
+  $("cnt-paths").textContent     = Object.keys(state.values).length;
+}
+
+// --- bootstrap --------------------------------------------------------------
+
+renderMeta();
+renderMatch();
+renderPlayers();
+renderCounters();
+connect();
+</script>
+</body>
+</html>
