@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"nhooyr.io/websocket"
@@ -14,23 +15,21 @@ import (
 )
 
 // outboundBuffer is the per-client send queue depth. At ~60Hz this
-// gives roughly four seconds of headroom before a slow client gets
-// dropped — generous for milestone 4 since each session has at most
-// one client.
+// gives roughly four seconds of headroom before backpressure kicks in.
 const outboundBuffer = 256
 
-// Server is a single-client WebSocket broadcaster. It caches the
-// latest attach state and per-path values so a freshly-connected
-// client receives a complete snapshot before deltas resume.
+// Server is a multi-client WebSocket broadcaster. It caches the latest
+// attach state and per-path values so freshly-connected clients receive
+// a complete (filter-respecting) snapshot before deltas resume.
 type Server struct {
 	addr   string
 	game   string
 	mapVer string
 	logger *log.Logger
 
-	mu     sync.Mutex
-	state  serverState
-	client *clientConn
+	mu      sync.Mutex
+	state   serverState
+	clients map[*clientConn]struct{}
 }
 
 type serverState struct {
@@ -45,18 +44,26 @@ type clientConn struct {
 	ws       *websocket.Conn
 	outbound chan Message
 	done     chan struct{}
+	filter   *Filter
+	addr     string
 	closeOne sync.Once
+
+	// Number of frames dropped because outbound was full since the
+	// last `lagged` notice. Atomic so the broadcast goroutine and
+	// the writer can both touch it without locking.
+	dropped uint64
 }
 
 // NewServer constructs a server bound to addr (e.g. "127.0.0.1:43501")
 // that advertises game and mapVersion in its welcome frame.
 func NewServer(addr, game, mapVersion string, logger *log.Logger) *Server {
 	return &Server{
-		addr:   addr,
-		game:   game,
-		mapVer: mapVersion,
-		logger: logger,
-		state:  serverState{values: make(map[string]any)},
+		addr:    addr,
+		game:    game,
+		mapVer:  mapVersion,
+		logger:  logger,
+		state:   serverState{values: make(map[string]any)},
+		clients: make(map[*clientConn]struct{}),
 	}
 }
 
@@ -93,9 +100,6 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 
 // --- session inputs (called by the poll loop) ------------------------------
 
-// OnAttach updates the cached attach state and notifies the current
-// client (if any). Call with an empty values map; the snapshot comes
-// from the next OnSnapshot.
 func (s *Server) OnAttach(process string, pid uint32) {
 	s.mu.Lock()
 	s.state.attached = true
@@ -103,25 +107,28 @@ func (s *Server) OnAttach(process string, pid uint32) {
 	s.state.pid = pid
 	s.state.values = make(map[string]any)
 	s.state.frame = 0
-	msg := Message{Type: TypeAttach, Process: process, PID: pid}
+	clients := s.snapshotClients()
 	s.mu.Unlock()
-	s.broadcast(msg)
+	msg := Message{Type: TypeAttach, Process: process, PID: pid}
+	for _, cc := range clients {
+		s.send(cc, msg, false)
+	}
 }
 
-// OnDetach updates cached state and notifies the current client.
 func (s *Server) OnDetach() {
 	s.mu.Lock()
 	s.state.attached = false
 	s.state.process = ""
 	s.state.pid = 0
 	s.state.values = make(map[string]any)
-	msg := Message{Type: TypeDetach}
+	clients := s.snapshotClients()
 	s.mu.Unlock()
-	s.broadcast(msg)
+	msg := Message{Type: TypeDetach}
+	for _, cc := range clients {
+		s.send(cc, msg, false)
+	}
 }
 
-// OnSnapshot stores the full state and broadcasts a snapshot frame.
-// Called after the engine's first successful poll of an attach.
 func (s *Server) OnSnapshot(frame uint64, values map[string]any) {
 	s.mu.Lock()
 	s.state.frame = frame
@@ -129,12 +136,17 @@ func (s *Server) OnSnapshot(frame uint64, values map[string]any) {
 	for k, v := range values {
 		s.state.values[k] = v
 	}
-	msg := Message{Type: TypeSnapshot, Frame: frame, Values: copyMap(values)}
+	clients := s.snapshotClients()
 	s.mu.Unlock()
-	s.broadcast(msg)
+	for _, cc := range clients {
+		filtered := cc.filter.Apply(values)
+		if filtered == nil && !cc.filter.matchAll {
+			continue
+		}
+		s.send(cc, Message{Type: TypeSnapshot, Frame: frame, Values: filtered}, true)
+	}
 }
 
-// OnDelta merges new values into cached state and broadcasts a delta.
 func (s *Server) OnDelta(frame uint64, values map[string]any) {
 	if len(values) == 0 {
 		return
@@ -144,12 +156,59 @@ func (s *Server) OnDelta(frame uint64, values map[string]any) {
 	for k, v := range values {
 		s.state.values[k] = v
 	}
-	msg := Message{Type: TypeDelta, Frame: frame, Values: copyMap(values)}
+	clients := s.snapshotClients()
 	s.mu.Unlock()
-	s.broadcast(msg)
+	for _, cc := range clients {
+		filtered := cc.filter.Apply(values)
+		if len(filtered) == 0 {
+			continue
+		}
+		s.send(cc, Message{Type: TypeDelta, Frame: frame, Values: filtered}, true)
+	}
 }
 
-// --- internals -------------------------------------------------------------
+// snapshotClients copies the clients set under the lock so the caller
+// can iterate it without holding mu across the I/O.
+func (s *Server) snapshotClients() []*clientConn {
+	out := make([]*clientConn, 0, len(s.clients))
+	for c := range s.clients {
+		out = append(out, c)
+	}
+	return out
+}
+
+// send enqueues a message on a client's outbound queue. When droppable
+// is true (snapshot/delta), a full queue causes the message to be
+// dropped and the client's dropped counter incremented; the writer
+// goroutine emits a `lagged` notice on its next successful drain.
+// Lifecycle messages (welcome/attach/detach/lagged) are non-droppable;
+// if those overflow, we close the client (something is very wrong).
+func (s *Server) send(cc *clientConn, msg Message, droppable bool) {
+	select {
+	case <-cc.done:
+		return
+	default:
+	}
+	select {
+	case cc.outbound <- msg:
+	default:
+		if droppable {
+			atomic.AddUint64(&cc.dropped, 1)
+			return
+		}
+		s.logger.Printf("client %s: lifecycle send blocked, closing", cc.addr)
+		s.dropClient(cc, websocket.StatusPolicyViolation, "outbound blocked")
+	}
+}
+
+func (s *Server) dropClient(cc *clientConn, code websocket.StatusCode, reason string) {
+	s.mu.Lock()
+	delete(s.clients, cc)
+	s.mu.Unlock()
+	closeClient(cc, code, reason)
+}
+
+// --- HTTP / WS handler -----------------------------------------------------
 
 func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	addr := r.RemoteAddr
@@ -158,15 +217,8 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	s.logger.Printf("client %s upgrading: origin=%q ua=%q", addr, origin, userAgent)
 
 	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-		// Local-only daemon: skip Origin checks. CORS-style pairing
-		// is a post-v1 item per docs/plan.md.
 		InsecureSkipVerify: true,
-		// Disable permessage-deflate. nhooyr.io/websocket negotiates
-		// compression by default, which interops poorly with some
-		// browser builds — the upgrade succeeds but the first frame
-		// never decodes, surfacing as a read-deadline-exceeded hang.
-		// Bandwidth on 127.0.0.1 isn't a concern.
-		CompressionMode: websocket.CompressionDisabled,
+		CompressionMode:    websocket.CompressionDisabled,
 	})
 	if err != nil {
 		s.logger.Printf("accept ws: %v", err)
@@ -176,7 +228,6 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
-	// Block read for hello.
 	var hello Message
 	readStart := time.Now()
 	readCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -194,29 +245,26 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if hello.Protocol != Version {
-		s.logger.Printf("client %s: protocol mismatch: client=%q daemon=%q", addr, hello.Protocol, Version)
+		s.logger.Printf("client %s: protocol mismatch: client=%q daemon=%q",
+			addr, hello.Protocol, Version)
 		_ = c.Close(websocket.StatusPolicyViolation,
 			fmt.Sprintf("protocol mismatch (daemon=%s)", Version))
 		return
 	}
 
-	// Build the connection's initial frame burst under lock so we
-	// can't interleave with a session call.
-	s.mu.Lock()
-	// Single-client policy: politely close any prior connection so
-	// the new one wins. Milestone 5 lifts this.
-	if s.client != nil {
-		prev := s.client
-		s.client = nil
-		go closeClient(prev, websocket.StatusGoingAway, "replaced by new client")
-	}
+	filter := NewFilter(hello.Subscribe)
 	cc := &clientConn{
 		ws:       c,
 		outbound: make(chan Message, outboundBuffer),
 		done:     make(chan struct{}),
+		filter:   filter,
+		addr:     addr,
 	}
-	s.client = cc
 
+	// Build the connection's initial frame burst under lock so the
+	// snapshot can't interleave with an in-flight OnSnapshot/OnDelta.
+	s.mu.Lock()
+	s.clients[cc] = struct{}{}
 	welcome := Message{
 		Type:       TypeWelcome,
 		Protocol:   Version,
@@ -228,36 +276,37 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	if s.state.attached {
 		cc.outbound <- Message{Type: TypeAttach, Process: s.state.process, PID: s.state.pid}
 		if len(s.state.values) > 0 {
-			cc.outbound <- Message{
-				Type:   TypeSnapshot,
-				Frame:  s.state.frame,
-				Values: copyMap(s.state.values),
+			values := filter.Apply(s.state.values)
+			if values != nil || filter.matchAll {
+				cc.outbound <- Message{
+					Type:   TypeSnapshot,
+					Frame:  s.state.frame,
+					Values: values,
+				}
 			}
 		}
 	} else {
 		cc.outbound <- Message{Type: TypeDetach}
 	}
+	clientCount := len(s.clients)
 	s.mu.Unlock()
 
-	s.logger.Printf("client %s connected (subscribe=%v ignored)", addr, hello.Subscribe)
+	s.logger.Printf("client %s connected (subscribe=%v); %d total client(s)",
+		addr, hello.Subscribe, clientCount)
 
-	// Spawn the writer; run the reader inline. The reader is mostly a
-	// liveness check — milestone 4 has no other client→server frames.
-	go s.writeLoop(ctx, cc, addr)
-	s.readLoop(ctx, cc, addr)
+	go s.writeLoop(ctx, cc)
+	s.readLoop(ctx, cc)
 
-	// Reader has exited (client closed or errored). Detach this client
-	// from the server if it's still the active one.
+	// Reader has exited (client closed or errored). Remove this client.
 	s.mu.Lock()
-	if s.client == cc {
-		s.client = nil
-	}
+	delete(s.clients, cc)
+	remaining := len(s.clients)
 	s.mu.Unlock()
 	closeClient(cc, websocket.StatusNormalClosure, "")
-	s.logger.Printf("client %s disconnected", addr)
+	s.logger.Printf("client %s disconnected; %d remaining", addr, remaining)
 }
 
-func (s *Server) writeLoop(ctx context.Context, cc *clientConn, addr string) {
+func (s *Server) writeLoop(ctx context.Context, cc *clientConn) {
 	for {
 		select {
 		case <-cc.done:
@@ -268,21 +317,33 @@ func (s *Server) writeLoop(ctx context.Context, cc *clientConn, addr string) {
 			if !ok {
 				return
 			}
+			// If we dropped frames since the last successful drain,
+			// send a `lagged` notice before this message so the client
+			// learns it missed deltas.
+			if dropped := atomic.SwapUint64(&cc.dropped, 0); dropped > 0 {
+				laggedCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+				err := wsjson.Write(laggedCtx, cc.ws,
+					Message{Type: TypeLagged, Dropped: dropped})
+				cancel()
+				if err != nil {
+					s.logger.Printf("client %s lagged write: %v", cc.addr, err)
+					s.dropClient(cc, websocket.StatusInternalError, "write failed")
+					return
+				}
+			}
 			writeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 			err := wsjson.Write(writeCtx, cc.ws, msg)
 			cancel()
 			if err != nil {
-				s.logger.Printf("client %s write: %v", addr, err)
-				closeClient(cc, websocket.StatusInternalError, "write failed")
+				s.logger.Printf("client %s write: %v", cc.addr, err)
+				s.dropClient(cc, websocket.StatusInternalError, "write failed")
 				return
 			}
 		}
 	}
 }
 
-func (s *Server) readLoop(ctx context.Context, cc *clientConn, addr string) {
-	// Drain any inbound frames. Milestone 4 has no per-tick client
-	// messages, so any unexpected message just gets logged.
+func (s *Server) readLoop(ctx context.Context, cc *clientConn) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -293,32 +354,9 @@ func (s *Server) readLoop(ctx context.Context, cc *clientConn, addr string) {
 		}
 		var ignored Message
 		if err := wsjson.Read(ctx, cc.ws, &ignored); err != nil {
-			// Normal: client closed connection.
 			return
 		}
-		s.logger.Printf("client %s sent unexpected message type=%q", addr, ignored.Type)
-	}
-}
-
-func (s *Server) broadcast(msg Message) {
-	s.mu.Lock()
-	cc := s.client
-	s.mu.Unlock()
-	if cc == nil {
-		return
-	}
-	select {
-	case cc.outbound <- msg:
-	default:
-		// Slow client — close it. Milestone 5 will add a `lagged`
-		// notice + per-client filter so this case is rarer.
-		s.logger.Printf("client outbound full, closing (lagged)")
-		closeClient(cc, websocket.StatusPolicyViolation, "lagged")
-		s.mu.Lock()
-		if s.client == cc {
-			s.client = nil
-		}
-		s.mu.Unlock()
+		s.logger.Printf("client %s sent unexpected message type=%q", cc.addr, ignored.Type)
 	}
 }
 
@@ -327,12 +365,4 @@ func closeClient(cc *clientConn, code websocket.StatusCode, reason string) {
 		close(cc.done)
 		_ = cc.ws.Close(code, reason)
 	})
-}
-
-func copyMap(in map[string]any) map[string]any {
-	out := make(map[string]any, len(in))
-	for k, v := range in {
-		out[k] = v
-	}
-	return out
 }

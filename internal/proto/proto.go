@@ -46,6 +46,9 @@ type Message struct {
 	// attach
 	Process string `json:"process,omitempty"`
 	PID     uint32 `json:"pid,omitempty"`
+
+	// lagged
+	Dropped uint64 `json:"dropped,omitempty"`
 }
 
 // Message type constants. Keep the list ≤ 10 per docs/plan.md.
@@ -56,4 +59,5 @@ const (
 	TypeDelta    = "delta"
 	TypeAttach   = "attach"
 	TypeDetach   = "detach"
+	TypeLagged   = "lagged"
 )
