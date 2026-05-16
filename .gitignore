@@ -1,0 +1,39 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+/m-protocold
+/cmd/*/m-protocold
+/build/
+/dist/
+
+# Test binary, built with `go test -c`
+*.test
+
+# Output of `go test -coverprofile`
+*.out
+
+# Go workspace
+go.work
+go.work.sum
+
+# Dependency directories
+vendor/
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project-local
+/runs/
+/logs/
+*.log
