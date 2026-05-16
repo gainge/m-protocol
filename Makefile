@@ -14,8 +14,9 @@ embed-map: internal/memmap/default.json
 internal/memmap/default.json: maps/GALE01-02.json
 	cp $< $@
 
-# Regenerate maps/GALE01-02.json from the upstream Lua source.
-# Run this only when btt-input-history's memory map changes.
+# Regenerate maps/GALE01-02.json from the in-tree Lua source.
+# Edit tools/GALE01-2.lua (the local source of truth, originally seeded from
+# btt-input-history/modules/games/GALE01-2.lua) and re-run this target.
 map:
 	lua tools/lua-map-to-json.lua
 
