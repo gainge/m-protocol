@@ -53,9 +53,8 @@ func main() {
 	if err != nil {
 		log.Fatalf("load map: %v", err)
 	}
-	direct := m.DirectFields()
-	log.Printf("loaded map %s v%s (%s): %d total fields, %d direct, %d pointer",
-		m.GameID, m.Version, source, len(m.Fields), len(direct), m.PointerFieldCount())
+	log.Printf("loaded map %s v%s (%s): %d total fields, %d direct, %d pointer subtrees chased",
+		m.GameID, m.Version, source, len(m.Fields), len(m.DirectFields()), m.PointerFieldCount())
 
 	lk, lkSource := loadLookups(*lookupsPath)
 	if lk != nil {
@@ -108,7 +107,7 @@ func main() {
 		log.Printf("attached: pid=%d base=0x%x", handle.PID(), handle.BaseAddress())
 		server.OnAttach(processNameOf(handle), handle.PID())
 
-		eng := engine.New(handle, direct)
+		eng := engine.New(handle, m)
 		runSession(rootCtx, handle, eng, server)
 
 		_ = handle.Close()
@@ -246,6 +245,9 @@ func valuesOf(changes []engine.Change) map[string]any {
 }
 
 func formatValue(v any) string {
+	if v == nil {
+		return "null"
+	}
 	switch x := v.(type) {
 	case bool:
 		return fmt.Sprintf("%t", x)

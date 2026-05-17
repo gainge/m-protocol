@@ -28,6 +28,11 @@ const Version = "1"
 //
 // Values uses `any` because the wire schema is polymorphic — a path's
 // type comes from the loaded memory map, not the message itself.
+//
+// A value of nil (marshaled as JSON null) signals a pointer-chased
+// path whose owning pointer is currently invalid (e.g. the player
+// entity has been torn down between matches). The path may resume
+// emitting typed values once the pointer becomes valid again.
 type Message struct {
 	Type string `json:"type"`
 

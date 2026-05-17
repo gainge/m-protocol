@@ -269,8 +269,36 @@ func (k Kind) Decode(buf []byte) (any, error) {
 	return nil, fmt.Errorf("decode %s: unsupported", k)
 }
 
+// GameCube main RAM bounds. The emulator maps this range into the host
+// process, and osmem.Handle.ReadBytes takes addresses in this range
+// directly. A pointer read out of GC RAM (or zero) is treated as invalid
+// for the purposes of pointer chasing.
+const (
+	GCRAMStart uint32 = 0x80000000
+	GCRAMEnd   uint32 = 0x81800000
+)
+
+// IsValidGCPointer reports whether p looks like a usable pointer into
+// GameCube main RAM. Zero, addresses below GCRAMStart, and addresses at
+// or beyond GCRAMEnd are all rejected.
+func IsValidGCPointer(p uint32) bool {
+	return p >= GCRAMStart && p < GCRAMEnd
+}
+
+// PointerFields returns the subset of top-level fields whose Type is
+// KindPointer, in stable iteration order. The returned Fields carry
+// their nested Struct slice so the engine can chase them.
+func (m *Map) PointerFields() []Field {
+	out := make([]Field, 0, m.PointerFieldCount())
+	for _, f := range m.Fields {
+		if f.Type == KindPointer {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 // PointerFieldCount reports how many top-level pointer entries exist.
-// Useful for logging "N pointer paths not yet chased" in milestone 2.
 func (m *Map) PointerFieldCount() int {
 	n := 0
 	for _, f := range m.Fields {
