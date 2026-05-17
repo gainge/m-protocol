@@ -1,0 +1,195 @@
+:root {
+  --bg:      #0c0d10;
+  --panel:   #16181d;
+  --line:    #2a2f37;
+  --text:    #d6d9df;
+  --muted:   #7d8694;
+  --good:    #4cd964;
+  --warn:    #ffcc00;
+  --bad:     #ff4d4f;
+  --accent:  #4ea1ff;
+
+  /* m-overlay's native tile is 512×256. We render at native size so a 2×2 grid
+     is 1024×512 plus gaps — fits on any 1080p+ display without browser zoom. */
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  padding: 1rem;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+h1 { font-size: 1.05rem; margin: 0; letter-spacing: 0.02em; }
+h1 small { color: var(--muted); font-weight: normal; font-size: 0.85rem; margin-left: 0.5rem; }
+
+#conn { font-size: 0.85rem; padding: 0.15rem 0.7rem; border-radius: 999px; }
+#conn.s-connecting { background: #3a341a; color: var(--warn); }
+#conn.s-open       { background: #143824; color: var(--good); }
+#conn.s-closed     { background: #381414; color: var(--bad); }
+
+.counters {
+  display: flex;
+  gap: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-left: auto;
+}
+.counters span.v { color: var(--text); font-weight: 600; margin-left: 0.3rem; }
+.counters span.v.flash { color: var(--bad); }
+
+#tiles {
+  display: grid;
+  grid-template-columns: 512px 512px;
+  grid-template-rows:    256px 256px;
+  gap: 1rem;
+  justify-content: center;
+}
+
+.tile {
+  position: relative;
+  width: 512px;
+  height: 256px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.tile.unplugged { filter: grayscale(1) brightness(0.45) opacity(0.7); }
+
+.port-chip {
+  position: absolute;
+  top: 8px; right: 10px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-weight: 700;
+  font-size: 14px;
+  color: #fff;
+  padding: 2px 8px;
+  border-radius: 4px;
+  letter-spacing: 0.05em;
+  z-index: 10;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+}
+
+/* Face buttons + d-pad gates + sticks are placed via inline left/top. */
+img { user-select: none; -webkit-user-drag: none; }
+
+.btn {
+  position: absolute;
+  pointer-events: none;
+  transition: opacity 35ms linear;
+}
+.btn-outline    { opacity: 1; }
+.btn-filled     { opacity: 0; }
+.btn-filled.on  { opacity: 1; }
+
+/* Sticks ---------------------------------------------------------------- */
+
+.stick-area {
+  position: absolute;
+  pointer-events: none;
+  perspective: 600px;
+}
+.stick-gate {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.stick-wrapper {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+.stick-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 50%;
+  will-change: transform;
+  transition: transform 30ms linear;
+}
+
+/* D-pad ----------------------------------------------------------------- */
+
+.dpad-area { position: absolute; pointer-events: none; }
+.dpad-gate { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dpad-press {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 35ms linear;
+}
+
+/* Triggers -------------------------------------------------------------- */
+
+/* Geometry mirrors m-overlay default.lua:368-413:
+   - outer wrap is 116×24 (the PNG outline)
+   - inner clip is 100×12 at (8,6), full-pill border-radius:6
+   - inside clip: 88px analog zone + 12px digital zone (1px divider seam)
+   - L is left-to-right (analog | divider | digital)
+   - R mirrors via flex row-reverse (digital | divider | analog) */
+
+.trigger {
+  position: absolute;
+  pointer-events: none;
+}
+.trig-outline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.trig-clip {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  width: 100px;
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+}
+.trig-clip-r { flex-direction: row-reverse; }
+
+.trig-analog {
+  position: relative;
+  width: 88px;
+  height: 100%;
+  flex-shrink: 0;
+}
+.trig-analog-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  will-change: transform;
+  transition: transform 30ms linear;
+}
+.trig-analog-fill-l { transform-origin: left  center; }
+.trig-analog-fill-r { transform-origin: right center; }
+
+.trig-digital {
+  /* 12px total; 1px is consumed by the divider border, leaving 11px content. */
+  width: 12px;
+  height: 100%;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  background: transparent;
+  transition: background-color 35ms linear;
+}
+.trig-digital-l { border-left:  1px solid rgba(255, 255, 255, 0.55); }
+.trig-digital-r { border-right: 1px solid rgba(255, 255, 255, 0.55); }
+.trig-digital.on { background: var(--accent); }
