@@ -63,14 +63,32 @@ const Recorder = (function () {
   }
 
   // Mirrors melee.getMeleeTimestamp — Melee's BTT timer formula (~59.94 Hz).
-  function meleeTimestamp(frame) {
+  // The decimal part uses a 99-step scale (what the player sees on screen):
+  //   whole seconds = floor(|frame| / 60)
+  //   fractional    = floor((|frame| % 60) * 99 / 59) / 100
+  function getMeleeTimestamp(frame) {
     const sign  = frame < 0 ? -1 : 1;
     const f     = Math.abs(frame);
     const whole = Math.floor(f / 60);
     const dec   = Math.floor((f % 60) * 99 / 59) / 100;
     return sign * (whole + dec);
   }
-  function framesToMs(frame) { return Math.floor(meleeTimestamp(frame) * 1000); }
+  // Backward-compat alias used internally.
+  const meleeTimestamp = getMeleeTimestamp;
+
+  // Format a frame count as the Melee in-game time string a player sees.
+  // Always shows 2 decimal places (e.g. frame=60→"1.00", frame=61→"1.01").
+  function formatMeleeTime(frames) {
+    const ts    = getMeleeTimestamp(frames);
+    const sign  = ts < 0 ? "-" : "";
+    const abs   = Math.abs(ts);
+    const whole = Math.floor(abs);
+    // Round to nearest 1/99 step to avoid floating-point jitter.
+    const frac  = Math.round((abs - whole) * 100);
+    return sign + String(whole) + "." + String(frac).padStart(2, "0");
+  }
+
+  function framesToMs(frame) { return Math.floor(getMeleeTimestamp(frame) * 1000); }
 
   // ---- module state -------------------------------------------------------
   let port = 1;
@@ -333,5 +351,7 @@ const Recorder = (function () {
     // exported for app.js's UI labels
     stageName, isBTTStage, resultName,
     RESULT_NONE, RESULT_FAILURE, RESULT_COMPLETE, RESULT_LRAS, RESULT_RESET,
+    // time utilities
+    getMeleeTimestamp, formatMeleeTime,
   };
 })();

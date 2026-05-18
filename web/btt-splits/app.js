@@ -261,20 +261,33 @@ function stageName(id) {
   return `id ${id}`;
 }
 
-function formatTime(frames) {
+// Convert a Melee game-frame count to Melee's in-game timestamp value.
+// 60 frames = 1 whole second; the fractional part uses a 99-step scale
+// (matching what the player sees on-screen), NOT a simple frames/60 division.
+function getMeleeTimestamp(frame) {
+  const sign = frame < 0 ? -1 : 1;
+  const f = Math.abs(frame);
+  const whole = Math.floor(f / 60);
+  const decimal = Math.floor((f % 60) * 99 / 59) / 100;
+  return sign * (whole + decimal);
+}
+
+// Format a frame count as a Melee timestamp string with always-2-decimal display.
+// e.g. 60 frames → "1.00", 61 frames → "1.01", 120 frames → "2.00"
+function formatMeleeTime(frames) {
   if (frames == null) return "—";
-  const totalCs = Math.floor(frames * 100 / 60);   // centiseconds
-  const cs = totalCs % 100;
-  const totalSec = Math.floor(totalCs / 100);
-  const sec = totalSec % 60;
-  const min = Math.floor(totalSec / 60);
-  return `${min}:${String(sec).padStart(2,"0")}.${String(cs).padStart(2,"0")}`;
+  const ts = getMeleeTimestamp(frames);
+  const abs = Math.abs(ts);
+  const whole = Math.floor(abs);
+  const frac = Math.round((abs - whole) * 100);
+  const sign = ts < 0 ? "-" : "";
+  return sign + whole + "." + String(frac).padStart(2, "0");
 }
 
 function formatDelta(frames) {
   if (frames == null) return "";
   const sign = frames < 0 ? "-" : "+";
-  return sign + formatTime(Math.abs(frames));
+  return sign + formatMeleeTime(Math.abs(frames));
 }
 
 function render() {
@@ -306,7 +319,7 @@ function render() {
     ? "—"
     : `${characterName(snap.characterId)}  (P${snap.activePort})`;
   $("stage").textContent = stageName(snap.stageId);
-  $("timer").innerHTML = formatTime(snap.elapsedFrames)
+  $("timer").innerHTML = formatMeleeTime(snap.elapsedFrames)
     + `<small id="timer-frames">${snap.elapsedFrames}f</small>`;
 
   // profile selector (state-dependent disable)
@@ -367,13 +380,13 @@ function renderSplits(snap) {
     tr.appendChild(labelTd);
 
     const timeTd = document.createElement("td"); timeTd.className = "time";
-    timeTd.textContent = hasFired ? formatTime(fired) : "—";
+    timeTd.textContent = hasFired ? formatMeleeTime(fired) : "—";
     tr.appendChild(timeTd);
 
     const segTd = document.createElement("td"); segTd.className = "segment";
     if (hasFired) {
       const seg = fired - prevFired;
-      segTd.textContent = formatTime(seg);
+      segTd.textContent = formatMeleeTime(seg);
       const lo = split.frame_offset_min, hi = split.frame_offset_max;
       if (lo != null && hi != null) {
         if (seg < lo)       segTd.classList.add("early");
@@ -387,7 +400,7 @@ function renderSplits(snap) {
 
     const pbTd = document.createElement("td"); pbTd.className = "pb";
     const pbFrames = pb && pb.splits ? pb.splits[split.id] : null;
-    pbTd.textContent = pbFrames != null ? formatTime(pbFrames) : "—";
+    pbTd.textContent = pbFrames != null ? formatMeleeTime(pbFrames) : "—";
     tr.appendChild(pbTd);
 
     const deltaTd = document.createElement("td"); deltaTd.className = "delta";

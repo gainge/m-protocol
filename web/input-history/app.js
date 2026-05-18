@@ -278,7 +278,9 @@ function renderSidebar() {
 
     const result = document.createElement("div");
     result.className = "run-result " + (run.resultName || "").toLowerCase();
-    const elapsedTxt = formatElapsed(run.elapsedMs);
+    const elapsedTxt = run.elapsedFrames != null
+      ? Recorder.formatMeleeTime(run.elapsedFrames)
+      : (run.elapsedMs != null ? formatElapsed(run.elapsedMs) : "");
     result.textContent = (run.resultName || "?") + (elapsedTxt ? "  " + elapsedTxt : "");
 
     const stage = document.createElement("div");

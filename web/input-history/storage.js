@@ -77,7 +77,8 @@ const Storage_ = (function () {
           resultName: r.result ? r.result.name : null,
           stageId:    r.metadata ? r.metadata.stageId : null,
           stageName:  r.metadata ? r.metadata.stageName : null,
-          elapsedMs:  r.result ? r.result.elapsedMs : null,
+          elapsedMs:     r.result ? r.result.elapsedMs     : null,
+          elapsedFrames: r.result ? r.result.elapsedFrames : null,
         });
         c.continue();
       };
