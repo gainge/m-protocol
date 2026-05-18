@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>m-protocol — input history</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div id="topbar">
+  <h1>input history</h1>
+  <div class="conn"><span id="dot" class="dot"></span><span id="connText">connecting…</span></div>
+  <div id="modeBadge" class="mode-badge idle">IDLE</div>
+
+  <div class="status-field"><label>src</label><span id="src">—</span></div>
+  <div class="status-field"><label>frame</label><span id="frame">—</span></div>
+  <div class="status-field"><label>stage</label><span id="stage">—</span></div>
+  <div class="status-field"><label>char</label><span id="character">—</span></div>
+
+  <div class="spacer"></div>
+
+  <div class="status-field">
+    <label>port</label>
+    <select id="portSelect">
+      <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
+    </select>
+  </div>
+  <div class="status-field">
+    <label>fidelity</label>
+    <select id="fidelitySelect">
+      <option value="debounced">debounced</option>
+      <option value="frame_perfect">frame_perfect</option>
+    </select>
+  </div>
+
+  <div class="counters">
+    <div>snap <span class="v" id="cntSnapshots">0</span></div>
+    <div>delta <span class="v" id="cntDeltas">0</span></div>
+    <div>lag <span class="v" id="cntLagged">0</span></div>
+    <div>runs <span class="v" id="cntRuns">0</span></div>
+  </div>
+</div>
+
+<div id="sidebar">
+  <div class="sidebar-header">
+    <button id="liveBtn" class="active">LIVE</button>
+    <button id="refreshBtn" title="refresh">⟳</button>
+    <button id="clearBtn" title="clear all stored runs" class="danger">⌫</button>
+  </div>
+  <ul id="runList"></ul>
+</div>
+
+<div id="content">
+  <div id="laneHeader" class="lane-header"></div>
+  <div id="canvasWrap">
+    <canvas id="timeline"></canvas>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="lookups.js"></script>
+<script src="storage.js"></script>
+<script src="recorder.js"></script>
+<script src="capture.js"></script>
+<script src="timeline.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
