@@ -19,11 +19,11 @@
 // `player.<resolvedPort>.*` (1..4) at evaluation/collection time.
 
 const CMP = {
-  eq:  (a, b) => a === b,
+  eq: (a, b) => a === b,
   neq: (a, b) => a !== b,
-  lt:  (a, b) => a <  b,
+  lt: (a, b) => a < b,
   lte: (a, b) => a <= b,
-  gt:  (a, b) => a >  b,
+  gt: (a, b) => a > b,
   gte: (a, b) => a >= b,
 };
 
@@ -53,7 +53,7 @@ function evaluate(expr, values, activePort) {
   if (expr == null || typeof expr !== "object") return false;
 
   if (expr.and) return expr.and.every((e) => evaluate(e, values, activePort));
-  if (expr.or)  return expr.or .some ((e) => evaluate(e, values, activePort));
+  if (expr.or) return expr.or.some((e) => evaluate(e, values, activePort));
   if (expr.not) return !evaluate(expr.not, values, activePort);
 
   for (const op of Object.keys(CMP)) {
@@ -75,9 +75,18 @@ function collectPaths(expr, activePort, out) {
   out = out || new Set();
   if (expr == null || typeof expr !== "object") return out;
 
-  if (expr.and) { for (const e of expr.and) collectPaths(e, activePort, out); return out; }
-  if (expr.or)  { for (const e of expr.or ) collectPaths(e, activePort, out); return out; }
-  if (expr.not) { collectPaths(expr.not, activePort, out); return out; }
+  if (expr.and) {
+    for (const e of expr.and) collectPaths(e, activePort, out);
+    return out;
+  }
+  if (expr.or) {
+    for (const e of expr.or) collectPaths(e, activePort, out);
+    return out;
+  }
+  if (expr.not) {
+    collectPaths(expr.not, activePort, out);
+    return out;
+  }
 
   for (const op of Object.keys(CMP)) {
     if (op in expr) {

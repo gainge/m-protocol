@@ -33,23 +33,27 @@ const OUTCOME = {
 
 class Engine {
   constructor() {
-    this.values = Object.create(null);  // path → latest value
+    this.values = Object.create(null); // path → latest value
     this.state = "IDLE";
-    this.outcome = null;                // string when FINISHED
-    this.activePort = 1;                // 1..4; default until menu.player_one_port arrives
-    this.profile = null;                // currently selected profile object
-    this.profilePaths = new Set();      // union of paths referenced by this.profile's splits
+    this.outcome = null; // string when FINISHED
+    this.activePort = 1; // 1..4; default until menu.player_one_port arrives
+    this.profile = null; // currently selected profile object
+    this.profilePaths = new Set(); // union of paths referenced by this.profile's splits
     this.startFrame = 0;
     this.currentFrame = 0;
     this.splitsFired = Object.create(null); // splitId → cumulativeFrames
     this.lastCharacterId = null;
     this.lastStageId = null;
-    this.onChange = null;               // host-provided render trigger
+    this.onChange = null; // host-provided render trigger
   }
 
-  setOnChange(cb) { this.onChange = cb; }
+  setOnChange(cb) {
+    this.onChange = cb;
+  }
 
-  _emit() { if (this.onChange) this.onChange(); }
+  _emit() {
+    if (this.onChange) this.onChange();
+  }
 
   // Replace the entire value cache (snapshot).
   reset(values) {
@@ -81,12 +85,15 @@ class Engine {
 
     for (const p of changedPaths) {
       if (p === "menu.player_one_port") portChanged = true;
-      if (p === "stage.btargets.remaining"
-          || p === "match.playing"
-          || p === "match.finished"
-          || p === "match.result"
-          || p === "match.timer.frame"
-          || p === "stage.id") stateRelevant = true;
+      if (
+        p === "stage.btargets.remaining" ||
+        p === "match.playing" ||
+        p === "match.finished" ||
+        p === "match.result" ||
+        p === "match.timer.frame" ||
+        p === "stage.id"
+      )
+        stateRelevant = true;
       if (this.profilePaths.has(p)) splitRelevant = true;
     }
 
@@ -196,13 +203,15 @@ class Engine {
       // Fresh run = match not playing AND not finished AND targets back to a
       // non-cleared count. This catches both "Z-reset same stage" (targets
       // jumps from 0 → 10) and "started a new attempt".
-      const freshRun = !playing && !finished
-        && typeof targets === "number" && targets > 0;
+      const freshRun = !playing && !finished && typeof targets === "number" && targets > 0;
       desired = freshRun ? "ARMED" : "FINISHED";
     } else if (finished) {
       desired = "FINISHED";
-    } else if (typeof targets === "number" && targets === 0
-        && (this.state === "RUNNING" || playing)) {
+    } else if (
+      typeof targets === "number" &&
+      targets === 0 &&
+      (this.state === "RUNNING" || playing)
+    ) {
       // Cleared via T10 — captured even if match.finished hasn't landed yet.
       desired = "FINISHED";
     } else if (playing) {

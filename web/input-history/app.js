@@ -11,9 +11,14 @@ function buildSubscribe(port) {
     `controller.${port}.analog.l`,
     `controller.${port}.analog.r`,
 
-    "match.paused", "match.playing", "match.finished", "match.result",
-    "stage.id", "stage.btargets.remaining",
-    "menu.major", "menu.minor",
+    "match.paused",
+    "match.playing",
+    "match.finished",
+    "match.result",
+    "stage.id",
+    "stage.btargets.remaining",
+    "menu.major",
+    "menu.minor",
 
     `player.${port}.movement`,
     `player.${port}.select.character`,
@@ -27,20 +32,20 @@ function buildSubscribe(port) {
 
 const AppState = {
   connected: false,
-  attached:  false,
-  process:   null,
-  pid:       null,
-  meta:      { game: "?", mapVersion: "?", lookupsVersion: "?" },
+  attached: false,
+  process: null,
+  pid: null,
+  meta: { game: "?", mapVersion: "?", lookupsVersion: "?" },
 
-  values: {},          // path → latest value
-  prevValues: {},      // previous-tick snapshot, populated by capture/recorder
-  cumulative: [],      // [{f,b,jx,jy,l,r,a}, ...]  (Phase 3 fills this)
-  baseline: null,      // Phase 4 fills this
+  values: {}, // path → latest value
+  prevValues: {}, // previous-tick snapshot, populated by capture/recorder
+  cumulative: [], // [{f,b,jx,jy,l,r,a}, ...]  (Phase 3 fills this)
+  baseline: null, // Phase 4 fills this
   events: [],
   metadata: null,
   result: null,
   endFrame: null,
-  runs: [],            // sidebar entries (Phase 5)
+  runs: [], // sidebar entries (Phase 5)
   currentReplayId: null,
 
   // mode: idle | live | paused | ended | replay
@@ -65,19 +70,26 @@ function connect() {
   ws.addEventListener("open", () => {
     AppState.connected = true;
     setConn("connected");
-    ws.send(JSON.stringify({
-      type: "hello",
-      protocol: "1",
-      subscribe: buildSubscribe(AppState.port),
-    }));
+    ws.send(
+      JSON.stringify({
+        type: "hello",
+        protocol: "1",
+        subscribe: buildSubscribe(AppState.port),
+      })
+    );
   });
   ws.addEventListener("message", (e) => {
-    let msg; try { msg = JSON.parse(e.data); } catch (_) { return; }
+    let msg;
+    try {
+      msg = JSON.parse(e.data);
+    } catch (_) {
+      return;
+    }
     handle(msg);
   });
   ws.addEventListener("close", () => {
     AppState.connected = false;
-    AppState.attached  = false;
+    AppState.attached = false;
     setConn("disconnected");
     setTimeout(connect, 1500);
   });
@@ -87,31 +99,31 @@ function connect() {
 function handle(msg) {
   switch (msg.type) {
     case "welcome":
-      AppState.meta.game           = msg.game || "?";
-      AppState.meta.mapVersion     = msg.mapVersion || "?";
+      AppState.meta.game = msg.game || "?";
+      AppState.meta.mapVersion = msg.mapVersion || "?";
       AppState.meta.lookupsVersion = msg.lookupsVersion || "?";
       break;
 
     case "attach":
       AppState.attached = true;
-      AppState.process  = msg.process || null;
-      AppState.pid      = msg.pid     || null;
+      AppState.process = msg.process || null;
+      AppState.pid = msg.pid || null;
       break;
 
     case "detach":
       AppState.attached = false;
-      AppState.process  = null;
-      AppState.pid      = null;
-      AppState.values   = {};
+      AppState.process = null;
+      AppState.pid = null;
+      AppState.values = {};
       Recorder.reset();
       Capture.reset();
       prevPaused = false;
       // Don't blow away a replay session on detach; only reset live state.
       if (AppState.mode !== "replay") {
-        AppState.baseline   = null;
+        AppState.baseline = null;
         AppState.cumulative = [];
-        AppState.events     = [];
-        AppState.mode       = "idle";
+        AppState.events = [];
+        AppState.mode = "idle";
         AppState.frameAnchor = null;
       }
       break;
@@ -177,25 +189,28 @@ function handlePauseTransition(f) {
 // in unchanged fields from the previous full state. Same logic as the
 // original main.js applySample.
 function applySample(sample) {
-  const last = AppState.cumulative.length > 0
-    ? AppState.cumulative[AppState.cumulative.length - 1]
-    : (AppState.baseline ? {
-        b:  AppState.baseline.buttons,
-        jx: AppState.baseline.joystick.x,
-        jy: AppState.baseline.joystick.y,
-        l:  AppState.baseline.analog.l,
-        r:  AppState.baseline.analog.r,
-        a:  AppState.baseline.actionState != null ? AppState.baseline.actionState : 0,
-      } : { b: 0, jx: 0, jy: 0, l: 0, r: 0, a: 0 });
+  const last =
+    AppState.cumulative.length > 0
+      ? AppState.cumulative[AppState.cumulative.length - 1]
+      : AppState.baseline
+        ? {
+            b: AppState.baseline.buttons,
+            jx: AppState.baseline.joystick.x,
+            jy: AppState.baseline.joystick.y,
+            l: AppState.baseline.analog.l,
+            r: AppState.baseline.analog.r,
+            a: AppState.baseline.actionState != null ? AppState.baseline.actionState : 0,
+          }
+        : { b: 0, jx: 0, jy: 0, l: 0, r: 0, a: 0 };
 
   AppState.cumulative.push({
-    f:  sample.f,
-    b:  sample.b  !== undefined ? sample.b  : last.b,
+    f: sample.f,
+    b: sample.b !== undefined ? sample.b : last.b,
     jx: sample.jx !== undefined ? sample.jx : last.jx,
     jy: sample.jy !== undefined ? sample.jy : last.jy,
-    l:  sample.l  !== undefined ? sample.l  : last.l,
-    r:  sample.r  !== undefined ? sample.r  : last.r,
-    a:  sample.a  !== undefined ? sample.a  : last.a,
+    l: sample.l !== undefined ? sample.l : last.l,
+    r: sample.r !== undefined ? sample.r : last.r,
+    a: sample.a !== undefined ? sample.a : last.a,
   });
 }
 
@@ -203,13 +218,13 @@ function wireRecorder() {
   Recorder.setCallbacks({
     onRunStarted: (metadata, baseline) => {
       if (AppState.mode === "replay") return;
-      AppState.metadata    = metadata;
-      AppState.baseline    = baseline;
-      AppState.cumulative  = [];
-      AppState.events      = [];
-      AppState.result      = null;
-      AppState.endFrame    = null;
-      AppState.mode        = "live";
+      AppState.metadata = metadata;
+      AppState.baseline = baseline;
+      AppState.cumulative = [];
+      AppState.events = [];
+      AppState.result = null;
+      AppState.endFrame = null;
+      AppState.mode = "live";
       AppState.scrubOffset = 0;
       AppState.frameAnchor = { f: baseline.frame, t: performance.now() };
     },
@@ -224,15 +239,17 @@ function wireRecorder() {
     },
     onRunEnded: async (record) => {
       if (AppState.mode === "replay") return;
-      AppState.result   = record.result;
+      AppState.result = record.result;
       AppState.endFrame = record.result.endFrame;
-      AppState.mode     = "ended";
+      AppState.mode = "ended";
       try {
         await Storage_.putRun(record);
         await Storage_.pruneToLimit(CONFIG.maxStoredRuns);
         AppState.stats.runs = await Storage_.count();
         refreshSidebar();
-      } catch (e) { console.warn("storage failed:", e); }
+      } catch (e) {
+        console.warn("storage failed:", e);
+      }
     },
   });
 }
@@ -249,10 +266,10 @@ function formatRunTime(iso) {
 function formatElapsed(ms) {
   if (ms == null) return "";
   const totalSec = Math.floor(ms / 1000);
-  const cs       = Math.floor((ms % 1000) / 10);
-  const sec      = totalSec % 60;
-  const min      = Math.floor(totalSec / 60);
-  return `${min}:${String(sec).padStart(2,"0")}.${String(cs).padStart(2,"0")}`;
+  const cs = Math.floor((ms % 1000) / 10);
+  const sec = totalSec % 60;
+  const min = Math.floor(totalSec / 60);
+  return `${min}:${String(sec).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
 }
 
 async function refreshSidebar() {
@@ -278,9 +295,12 @@ function renderSidebar() {
 
     const result = document.createElement("div");
     result.className = "run-result " + (run.resultName || "").toLowerCase();
-    const elapsedTxt = run.elapsedFrames != null
-      ? Recorder.formatMeleeTime(run.elapsedFrames)
-      : (run.elapsedMs != null ? formatElapsed(run.elapsedMs) : "");
+    const elapsedTxt =
+      run.elapsedFrames != null
+        ? Recorder.formatMeleeTime(run.elapsedFrames)
+        : run.elapsedMs != null
+          ? formatElapsed(run.elapsedMs)
+          : "";
     result.textContent = (run.resultName || "?") + (elapsedTxt ? "  " + elapsedTxt : "");
 
     const stage = document.createElement("div");
@@ -306,47 +326,58 @@ async function loadReplay(id) {
 }
 
 function applyReplay(run, id) {
-  AppState.mode             = "replay";
-  AppState.currentReplayId  = id;
-  AppState.metadata         = run.metadata || null;
-  AppState.baseline         = run.controllerBaseline || null;
-  AppState.events           = run.events || [];
-  AppState.cumulative       = [];
-  for (const s of (run.samples || [])) applySample(s);
-  AppState.result   = run.result || null;
-  AppState.endFrame = (run.result && run.result.endFrame != null)
-    ? run.result.endFrame
-    : (AppState.cumulative.length > 0
+  AppState.mode = "replay";
+  AppState.currentReplayId = id;
+  AppState.metadata = run.metadata || null;
+  AppState.baseline = run.controllerBaseline || null;
+  AppState.events = run.events || [];
+  AppState.cumulative = [];
+  for (const s of run.samples || []) applySample(s);
+  AppState.result = run.result || null;
+  AppState.endFrame =
+    run.result && run.result.endFrame != null
+      ? run.result.endFrame
+      : AppState.cumulative.length > 0
         ? AppState.cumulative[AppState.cumulative.length - 1].f
-        : (AppState.baseline ? AppState.baseline.frame : null));
+        : AppState.baseline
+          ? AppState.baseline.frame
+          : null;
   // Park scrubOffset at 0 — anchorFrame() uses endFrame directly in replay.
   AppState.scrubOffset = 0;
-  AppState.frameAnchor = AppState.endFrame != null ? { f: AppState.endFrame, t: performance.now() } : null;
+  AppState.frameAnchor =
+    AppState.endFrame != null ? { f: AppState.endFrame, t: performance.now() } : null;
   renderSidebar();
 }
 
 function returnToLive() {
-  AppState.mode             = "idle";
-  AppState.currentReplayId  = null;
-  AppState.baseline         = null;
-  AppState.cumulative       = [];
-  AppState.events           = [];
-  AppState.metadata         = null;
-  AppState.result           = null;
-  AppState.endFrame         = null;
-  AppState.scrubOffset      = 0;
-  AppState.frameAnchor      = null;
+  AppState.mode = "idle";
+  AppState.currentReplayId = null;
+  AppState.baseline = null;
+  AppState.cumulative = [];
+  AppState.events = [];
+  AppState.metadata = null;
+  AppState.result = null;
+  AppState.endFrame = null;
+  AppState.scrubOffset = 0;
+  AppState.frameAnchor = null;
   renderSidebar();
 }
 
 // ---- UI: status + counters -----------------------------------------------
 
 function setConn(state) {
-  const dot  = $("dot");
+  const dot = $("dot");
   const text = $("connText");
-  if (state === "connected")        { dot.className = "dot ok";  text.textContent = "connected"; }
-  else if (state === "disconnected"){ dot.className = "dot bad"; text.textContent = "disconnected — retrying"; }
-  else                              { dot.className = "dot";     text.textContent = "connecting…"; }
+  if (state === "connected") {
+    dot.className = "dot ok";
+    text.textContent = "connected";
+  } else if (state === "disconnected") {
+    dot.className = "dot bad";
+    text.textContent = "disconnected — retrying";
+  } else {
+    dot.className = "dot";
+    text.textContent = "connecting…";
+  }
 }
 
 let laggedTimer = null;
@@ -363,30 +394,46 @@ function updateModeBadge() {
   if (!el) return;
   const m = AppState.mode;
   let text, cls;
-  if (m === "replay")      { text = "REPLAY";  cls = "replay"; }
-  else if (m === "paused") { text = "PAUSED";  cls = "paused"; }
-  else if (m === "ended")  { text = "ENDED" + (AppState.result && AppState.result.name ? " (" + AppState.result.name + ")" : ""); cls = "ended"; }
-  else if (m === "live")   { text = "LIVE";    cls = "live"; }
-  else                     { text = AppState.attached ? "IDLE" : "WAITING"; cls = "idle"; }
+  if (m === "replay") {
+    text = "REPLAY";
+    cls = "replay";
+  } else if (m === "paused") {
+    text = "PAUSED";
+    cls = "paused";
+  } else if (m === "ended") {
+    text =
+      "ENDED" + (AppState.result && AppState.result.name ? " (" + AppState.result.name + ")" : "");
+    cls = "ended";
+  } else if (m === "live") {
+    text = "LIVE";
+    cls = "live";
+  } else {
+    text = AppState.attached ? "IDLE" : "WAITING";
+    cls = "idle";
+  }
   el.textContent = text;
-  el.className   = "mode-badge " + cls;
+  el.className = "mode-badge " + cls;
 }
 
 function renderTopbar() {
-  $("src").textContent       = AppState.attached
+  $("src").textContent = AppState.attached
     ? `${AppState.process || "?"} (pid ${AppState.pid})`
-    : (AppState.connected ? "no attach" : "—");
-  $("frame").textContent     = AppState.values["frame"]    != null ? String(AppState.values["frame"]) : "—";
-  $("stage").textContent     = Lookups.stageName(AppState.values["stage.id"]);
-  const charPath  = `player.${AppState.port}.character`;
-  const cardPath  = `player.${AppState.port}.select.character`;
-  const charId    = AppState.values[charPath] != null ? AppState.values[charPath] : AppState.values[cardPath];
+    : AppState.connected
+      ? "no attach"
+      : "—";
+  $("frame").textContent =
+    AppState.values["frame"] != null ? String(AppState.values["frame"]) : "—";
+  $("stage").textContent = Lookups.stageName(AppState.values["stage.id"]);
+  const charPath = `player.${AppState.port}.character`;
+  const cardPath = `player.${AppState.port}.select.character`;
+  const charId =
+    AppState.values[charPath] != null ? AppState.values[charPath] : AppState.values[cardPath];
   $("character").textContent = Lookups.characterName(charId);
 
   $("cntSnapshots").textContent = AppState.stats.snapshots;
-  $("cntDeltas").textContent    = AppState.stats.deltas;
-  $("cntLagged").textContent    = AppState.stats.lagged;
-  $("cntRuns").textContent      = AppState.stats.runs;
+  $("cntDeltas").textContent = AppState.stats.deltas;
+  $("cntLagged").textContent = AppState.stats.lagged;
+  $("cntRuns").textContent = AppState.stats.runs;
 
   // LIVE button is "active" whenever we're not in replay mode.
   const liveBtn = $("liveBtn");
@@ -395,27 +442,31 @@ function renderTopbar() {
 
 // ---- UI bindings ----------------------------------------------------------
 
-$("portSelect").value     = String(CONFIG.port);
+$("portSelect").value = String(CONFIG.port);
 $("fidelitySelect").value = CONFIG.fidelity;
 
 $("portSelect").addEventListener("change", (e) => {
   const n = parseInt(e.target.value, 10);
   if (!(n >= 1 && n <= 4)) return;
-  AppState.port   = n;
-  CONFIG.port     = n;
+  AppState.port = n;
+  CONFIG.port = n;
   Capture.setPort(n);
   Recorder.setPort(n);
   Recorder.reset();
   savePort(n);
   // Re-subscribe by closing the socket and letting auto-reconnect re-issue hello.
-  if (ws) { try { ws.close(); } catch (_) {} }
+  if (ws) {
+    try {
+      ws.close();
+    } catch (_) {}
+  }
 });
 
 $("fidelitySelect").addEventListener("change", (e) => {
   const f = e.target.value;
   if (f !== "frame_perfect" && f !== "debounced") return;
   AppState.fidelity = f;
-  CONFIG.fidelity   = f;
+  CONFIG.fidelity = f;
   Capture.setFidelity(f);
   Recorder.setFidelity(f);
   saveFidelity(f);
@@ -456,7 +507,9 @@ function renderLoop() {
   try {
     AppState.stats.runs = await Storage_.count();
     await refreshSidebar();
-  } catch (e) { console.warn("storage init failed:", e); }
+  } catch (e) {
+    console.warn("storage init failed:", e);
+  }
 
   connect();
   requestAnimationFrame(renderLoop);

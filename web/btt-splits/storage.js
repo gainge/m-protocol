@@ -30,16 +30,23 @@ function safeGet(key) {
   try {
     const raw = localStorage.getItem(key);
     return raw == null ? null : JSON.parse(raw);
-  } catch (_) { return null; }
+  } catch (_) {
+    return null;
+  }
 }
 
 function safeSet(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)); }
-  catch (_) { /* quota / disabled — silently drop */ }
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (_) {
+    /* quota / disabled — silently drop */
+  }
 }
 
 function safeDel(key) {
-  try { localStorage.removeItem(key); } catch (_) {}
+  try {
+    localStorage.removeItem(key);
+  } catch (_) {}
 }
 
 function getPB(profileId, characterId) {
@@ -72,7 +79,11 @@ function setActiveProfileId(characterId, profileId) {
 }
 
 window.Storage_ = {
-  getPB, setPB, clearPB,
-  getGolds, setGolds,
-  getActiveProfileId, setActiveProfileId,
+  getPB,
+  setPB,
+  clearPB,
+  getGolds,
+  setGolds,
+  getActiveProfileId,
+  setActiveProfileId,
 };

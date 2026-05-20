@@ -18,48 +18,65 @@
 
 const Recorder = (function () {
   const SCHEMA_VERSION = 2;
-  const APP_VERSION    = "0.2.0-browser";
+  const APP_VERSION = "0.2.0-browser";
 
   // ---- BTT / Melee constants (ported from melee.lua) ----------------------
-  const MENU_TARGET_TEST        = 0x0F;
+  const MENU_TARGET_TEST = 0x0f;
   const MENU_TARGET_TEST_INGAME = 0x1;
 
-  const RESULT_NONE     = 0x0;
-  const RESULT_FAILURE  = 0x4;
+  const RESULT_NONE = 0x0;
+  const RESULT_FAILURE = 0x4;
   const RESULT_COMPLETE = 0x6;
-  const RESULT_LRAS     = 0x7;
-  const RESULT_RESET    = 0x8;
+  const RESULT_LRAS = 0x7;
+  const RESULT_RESET = 0x8;
   const RESULT_TEXT = {
-    [RESULT_NONE]:     "NO_RESULT",
-    [RESULT_FAILURE]:  "FAILURE",
+    [RESULT_NONE]: "NO_RESULT",
+    [RESULT_FAILURE]: "FAILURE",
     [RESULT_COMPLETE]: "COMPLETE",
-    [RESULT_LRAS]:     "LRAS",
-    [RESULT_RESET]:    "RESET",
+    [RESULT_LRAS]: "LRAS",
+    [RESULT_RESET]: "RESET",
   };
-  function resultName(c) { return RESULT_TEXT[c] || "UNKNOWN"; }
+  function resultName(c) {
+    return RESULT_TEXT[c] || "UNKNOWN";
+  }
 
   const MOVEMENT_CONTROL = 0x64;
 
   const BTT_STAGES = {
-    0x28: "Mario Target Test",        0x29: "Captain Falcon Target Test",
-    0x2A: "Young Link Target Test",   0x2B: "Donkey Kong Target Test",
-    0x2C: "Dr. Mario Target Test",    0x2D: "Falco Target Test",
-    0x2E: "Fox Target Test",          0x2F: "Ice Climbers Target Test",
-    0x30: "Kirby Target Test",        0x31: "Bowser Target Test",
-    0x32: "Link Target Test",         0x33: "Luigi Target Test",
-    0x34: "Marth Target Test",        0x35: "Mewtwo Target Test",
-    0x36: "Ness Target Test",         0x37: "Peach Target Test",
-    0x38: "Pichu Target Test",        0x39: "Pikachu Target Test",
-    0x3A: "Jigglypuff Target Test",   0x3B: "Samus Target Test",
-    0x3C: "Sheik Target Test",        0x3D: "Yoshi Target Test",
-    0x3E: "Zelda Target Test",        0x3F: "Mr. G&W Target Test",
-    0x40: "Roy Target Test",          0x41: "Ganondorf Target Test",
-    0x4E: "Wolf Target Test",
+    0x28: "Mario Target Test",
+    0x29: "Captain Falcon Target Test",
+    0x2a: "Young Link Target Test",
+    0x2b: "Donkey Kong Target Test",
+    0x2c: "Dr. Mario Target Test",
+    0x2d: "Falco Target Test",
+    0x2e: "Fox Target Test",
+    0x2f: "Ice Climbers Target Test",
+    0x30: "Kirby Target Test",
+    0x31: "Bowser Target Test",
+    0x32: "Link Target Test",
+    0x33: "Luigi Target Test",
+    0x34: "Marth Target Test",
+    0x35: "Mewtwo Target Test",
+    0x36: "Ness Target Test",
+    0x37: "Peach Target Test",
+    0x38: "Pichu Target Test",
+    0x39: "Pikachu Target Test",
+    0x3a: "Jigglypuff Target Test",
+    0x3b: "Samus Target Test",
+    0x3c: "Sheik Target Test",
+    0x3d: "Yoshi Target Test",
+    0x3e: "Zelda Target Test",
+    0x3f: "Mr. G&W Target Test",
+    0x40: "Roy Target Test",
+    0x41: "Ganondorf Target Test",
+    0x4e: "Wolf Target Test",
   };
-  function isBTTStage(id)  { return id != null && BTT_STAGES[id] != null; }
-  function stageName(id)   {
+  function isBTTStage(id) {
+    return id != null && BTT_STAGES[id] != null;
+  }
+  function stageName(id) {
     if (id == null) return "Unknown stage";
-    return BTT_STAGES[id] || ("Stage 0x" + Number(id).toString(16).toUpperCase().padStart(2, "0"));
+    return BTT_STAGES[id] || "Stage 0x" + Number(id).toString(16).toUpperCase().padStart(2, "0");
   }
 
   // Mirrors melee.getMeleeTimestamp — Melee's BTT timer formula (~59.94 Hz).
@@ -67,10 +84,10 @@ const Recorder = (function () {
   //   whole seconds = floor(|frame| / 60)
   //   fractional    = floor((|frame| % 60) * 99 / 59) / 100
   function getMeleeTimestamp(frame) {
-    const sign  = frame < 0 ? -1 : 1;
-    const f     = Math.abs(frame);
+    const sign = frame < 0 ? -1 : 1;
+    const f = Math.abs(frame);
     const whole = Math.floor(f / 60);
-    const dec   = Math.floor((f % 60) * 99 / 59) / 100;
+    const dec = Math.floor(((f % 60) * 99) / 59) / 100;
     return sign * (whole + dec);
   }
   // Backward-compat alias used internally.
@@ -79,38 +96,47 @@ const Recorder = (function () {
   // Format a frame count as the Melee in-game time string a player sees.
   // Always shows 2 decimal places (e.g. frame=60→"1.00", frame=61→"1.01").
   function formatMeleeTime(frames) {
-    const ts    = getMeleeTimestamp(frames);
-    const sign  = ts < 0 ? "-" : "";
-    const abs   = Math.abs(ts);
+    const ts = getMeleeTimestamp(frames);
+    const sign = ts < 0 ? "-" : "";
+    const abs = Math.abs(ts);
     const whole = Math.floor(abs);
     // Round to nearest 1/99 step to avoid floating-point jitter.
-    const frac  = Math.round((abs - whole) * 100);
+    const frac = Math.round((abs - whole) * 100);
     return sign + String(whole) + "." + String(frac).padStart(2, "0");
   }
 
-  function framesToMs(frame) { return Math.floor(getMeleeTimestamp(frame) * 1000); }
+  function framesToMs(frame) {
+    return Math.floor(getMeleeTimestamp(frame) * 1000);
+  }
 
   // ---- module state -------------------------------------------------------
   let port = 1;
   let fidelity = "debounced";
-  let current = null;        // active Run or null
-  let prevValues = {};       // last-tick snapshot for change detection
-  let prevFrameVal = null;   // tracks raw `frame` to detect BTT-init reset
+  let current = null; // active Run or null
+  let prevValues = {}; // last-tick snapshot for change detection
+  let prevFrameVal = null; // tracks raw `frame` to detect BTT-init reset
   const callbacks = {
     onRunStarted: null,
-    onSample:     null,
-    onEvent:      null,
-    onRunEnded:   null,
+    onSample: null,
+    onEvent: null,
+    onRunEnded: null,
   };
 
-  function setCallbacks(cbs)  { Object.assign(callbacks, cbs); }
-  function setPort(n)         { port = n; }
-  function setFidelity(f)     { fidelity = f; }
-  function isRecording()      { return current !== null && !current.closed; }
+  function setCallbacks(cbs) {
+    Object.assign(callbacks, cbs);
+  }
+  function setPort(n) {
+    port = n;
+  }
+  function setFidelity(f) {
+    fidelity = f;
+  }
+  function isRecording() {
+    return current !== null && !current.closed;
+  }
 
   function isInBTTMatch(v) {
-    return v["menu.major"] === MENU_TARGET_TEST
-        && v["menu.minor"] === MENU_TARGET_TEST_INGAME;
+    return v["menu.major"] === MENU_TARGET_TEST && v["menu.minor"] === MENU_TARGET_TEST_INGAME;
   }
 
   // ---- Run object ---------------------------------------------------------
@@ -123,7 +149,7 @@ const Recorder = (function () {
       result: { code: RESULT_NONE, name: resultName(RESULT_NONE) },
       targets: { total: 10, hits: [] },
       samples: [],
-      events:  [],
+      events: [],
       baseline: meta.baseline,
 
       goEmitted: false,
@@ -142,31 +168,31 @@ const Recorder = (function () {
     run.closed = true;
     run.result.code = resultCode;
     run.result.name = resultName(resultCode);
-    run.result.endFrame      = endFrame;
+    run.result.endFrame = endFrame;
     run.result.elapsedFrames = endFrame - run.startFrame;
-    run.result.elapsedMs     = framesToMs(run.result.elapsedFrames);
+    run.result.elapsedMs = framesToMs(run.result.elapsedFrames);
     recordEventOn(run, "result", { code: resultCode, name: run.result.name }, endFrame);
   }
   function runToRecord(run) {
     return {
       schemaVersion: SCHEMA_VERSION,
-      appVersion:    APP_VERSION,
-      fidelity:      run.metadata.fidelity || fidelity,
-      createdAt:     run.startedAt.toISOString(),
+      appVersion: APP_VERSION,
+      fidelity: run.metadata.fidelity || fidelity,
+      createdAt: run.startedAt.toISOString(),
       metadata: {
-        stageId:       run.metadata.stageId,
-        stageName:     stageName(run.metadata.stageId),
-        characterId:   run.metadata.characterId,
+        stageId: run.metadata.stageId,
+        stageName: stageName(run.metadata.stageId),
+        characterId: run.metadata.characterId,
         characterName: Lookups.characterName(run.metadata.characterId),
-        port:          run.metadata.port,
-        gameId:        run.metadata.gameId,
-        gameVersion:   run.metadata.gameVersion,
+        port: run.metadata.port,
+        gameId: run.metadata.gameId,
+        gameVersion: run.metadata.gameVersion,
       },
-      result:             run.result,
-      targets:            run.targets,
+      result: run.result,
+      targets: run.targets,
       controllerBaseline: run.baseline,
-      samples:            run.samples,
-      events:             run.events,
+      samples: run.samples,
+      events: run.events,
     };
   }
 
@@ -190,7 +216,7 @@ const Recorder = (function () {
     const displayFrame = Math.min(frame, TIMER_START_FRAME);
     const baseline = {
       frame: displayFrame,
-      buttons:  values[`${cb}.buttons.pressed`] || 0,
+      buttons: values[`${cb}.buttons.pressed`] || 0,
       joystick: { x: ax, y: ay },
       analog: {
         l: values[`${cb}.analog.l`] || 0,
@@ -199,17 +225,17 @@ const Recorder = (function () {
       actionState: values[ent] != null ? values[ent] : 0,
     };
 
-    const charPath  = `player.${port}.character`;
-    const cardPath  = `player.${port}.select.character`;
-    const charId    = values[charPath] != null ? values[charPath] : values[cardPath];
+    const charPath = `player.${port}.character`;
+    const cardPath = `player.${port}.select.character`;
+    const charId = values[charPath] != null ? values[charPath] : values[cardPath];
 
     const meta = {
       stageId,
       characterId: charId,
       port,
-      gameId:      AppState && AppState.meta ? AppState.meta.game        : null,
-      gameVersion: AppState && AppState.meta ? AppState.meta.mapVersion  : null,
-      startFrame:  frame,
+      gameId: AppState && AppState.meta ? AppState.meta.game : null,
+      gameVersion: AppState && AppState.meta ? AppState.meta.mapVersion : null,
+      startFrame: frame,
       fidelity,
       baseline,
     };
@@ -253,8 +279,12 @@ const Recorder = (function () {
     // save-state detector (source/targets.lua:207-228) but used here to
     // re-baseline rather than for save-state tracking.
     const curFrameVal = values["frame"];
-    if (isRecording() && typeof prevFrameVal === "number" && typeof curFrameVal === "number"
-        && curFrameVal < prevFrameVal - 10) {
+    if (
+      isRecording() &&
+      typeof prevFrameVal === "number" &&
+      typeof curFrameVal === "number" &&
+      curFrameVal < prevFrameVal - 10
+    ) {
       current = null;
       if (isInBTTMatch(values) && isBTTStage(values["stage.id"])) {
         startRun(values, frame);
@@ -269,16 +299,20 @@ const Recorder = (function () {
 
     // ---- Start hooks (each idempotent, first-fire wins) ----
     // Hook 1: menu.minor → INGAME while menu.major == TARGET_TEST
-    if (changed("menu.minor")
-        && values["menu.minor"] === MENU_TARGET_TEST_INGAME
-        && values["menu.major"] === MENU_TARGET_TEST) {
+    if (
+      changed("menu.minor") &&
+      values["menu.minor"] === MENU_TARGET_TEST_INGAME &&
+      values["menu.major"] === MENU_TARGET_TEST
+    ) {
       startRun(values, frame);
     }
     // Hook 2: stage.btargets.remaining → 10 (Z-reset retry)
-    if (changed("stage.btargets.remaining")
-        && values["stage.btargets.remaining"] === 10
-        && isInBTTMatch(values)
-        && !isRecording()) {
+    if (
+      changed("stage.btargets.remaining") &&
+      values["stage.btargets.remaining"] === 10 &&
+      isInBTTMatch(values) &&
+      !isRecording()
+    ) {
       startRun(values, frame);
     }
     // Hook 3: stage.id → BTT stage id (stage-load backup)
@@ -346,12 +380,24 @@ const Recorder = (function () {
   }
 
   return {
-    onTick, reset, isRecording, appendSample,
-    setPort, setFidelity, setCallbacks,
+    onTick,
+    reset,
+    isRecording,
+    appendSample,
+    setPort,
+    setFidelity,
+    setCallbacks,
     // exported for app.js's UI labels
-    stageName, isBTTStage, resultName,
-    RESULT_NONE, RESULT_FAILURE, RESULT_COMPLETE, RESULT_LRAS, RESULT_RESET,
+    stageName,
+    isBTTStage,
+    resultName,
+    RESULT_NONE,
+    RESULT_FAILURE,
+    RESULT_COMPLETE,
+    RESULT_LRAS,
+    RESULT_RESET,
     // time utilities
-    getMeleeTimestamp, formatMeleeTime,
+    getMeleeTimestamp,
+    formatMeleeTime,
   };
 })();

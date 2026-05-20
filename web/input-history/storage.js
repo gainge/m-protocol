@@ -5,9 +5,9 @@
 // record is the full schema-v2 JSON assembled by Recorder.
 
 const Storage_ = (function () {
-  const DB_NAME    = "input-history";
+  const DB_NAME = "input-history";
   const DB_VERSION = 1;
-  const STORE      = "runs";
+  const STORE = "runs";
 
   let dbPromise = null;
 
@@ -23,7 +23,7 @@ const Storage_ = (function () {
         }
       };
       req.onsuccess = () => resolve(req.result);
-      req.onerror   = () => reject(req.error);
+      req.onerror = () => reject(req.error);
     });
     return dbPromise;
   }
@@ -34,7 +34,7 @@ const Storage_ = (function () {
   function req2promise(r) {
     return new Promise((res, rej) => {
       r.onsuccess = () => res(r.result);
-      r.onerror   = () => rej(r.error);
+      r.onerror = () => rej(r.error);
     });
   }
 
@@ -63,21 +63,24 @@ const Storage_ = (function () {
   // sidebar rendering). Sidebar only needs id + createdAt + result + stage.
   async function listRuns({ limit = 200 } = {}) {
     const store = await tx("readonly");
-    const idx   = store.index("createdAt");
+    const idx = store.index("createdAt");
     return new Promise((res, rej) => {
       const out = [];
       const req = idx.openCursor(null, "prev"); // newest first
       req.onsuccess = () => {
         const c = req.result;
-        if (!c || out.length >= limit) { res(out); return; }
+        if (!c || out.length >= limit) {
+          res(out);
+          return;
+        }
         const r = c.value;
         out.push({
-          id:         r.id,
-          createdAt:  r.createdAt,
+          id: r.id,
+          createdAt: r.createdAt,
           resultName: r.result ? r.result.name : null,
-          stageId:    r.metadata ? r.metadata.stageId : null,
-          stageName:  r.metadata ? r.metadata.stageName : null,
-          elapsedMs:     r.result ? r.result.elapsedMs     : null,
+          stageId: r.metadata ? r.metadata.stageId : null,
+          stageName: r.metadata ? r.metadata.stageName : null,
+          elapsedMs: r.result ? r.result.elapsedMs : null,
           elapsedFrames: r.result ? r.result.elapsedFrames : null,
         });
         c.continue();
@@ -91,13 +94,16 @@ const Storage_ = (function () {
     if (total <= maxN) return;
     const toDrop = total - maxN;
     const store = await tx("readwrite");
-    const idx   = store.index("createdAt");
+    const idx = store.index("createdAt");
     return new Promise((res, rej) => {
       let dropped = 0;
       const req = idx.openCursor(null, "next"); // oldest first
       req.onsuccess = () => {
         const c = req.result;
-        if (!c || dropped >= toDrop) { res(dropped); return; }
+        if (!c || dropped >= toDrop) {
+          res(dropped);
+          return;
+        }
         c.delete();
         dropped++;
         c.continue();

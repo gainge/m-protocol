@@ -1,77 +1,77 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<title>m-protocol — BTT splits</title>
-<link rel="stylesheet" href="styles.css">
-</head>
-<body>
+  <head>
+    <meta charset="utf-8" />
+    <title>m-protocol — BTT splits</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>
+        BTT splits
+        <small id="meta">disconnected</small>
+      </h1>
+      <div id="conn" class="s-connecting">connecting…</div>
+      <div class="counters">
+        <div>snapshots <span class="v" id="cnt-snapshots">0</span></div>
+        <div>deltas <span class="v" id="cnt-deltas">0</span></div>
+        <div>lagged <span class="v" id="cnt-lagged">0</span></div>
+      </div>
+    </header>
 
-<header>
-  <h1>BTT splits
-    <small id="meta">disconnected</small>
-  </h1>
-  <div id="conn" class="s-connecting">connecting…</div>
-  <div class="counters">
-    <div>snapshots <span class="v" id="cnt-snapshots">0</span></div>
-    <div>deltas <span class="v" id="cnt-deltas">0</span></div>
-    <div>lagged <span class="v" id="cnt-lagged">0</span></div>
-  </div>
-</header>
+    <section class="context">
+      <div class="cell">
+        <div class="label">State</div>
+        <div class="value"><span id="state" class="state-pill s-idle">idle</span></div>
+      </div>
+      <div class="cell">
+        <div class="label">Character (port)</div>
+        <div class="value" id="character">—</div>
+      </div>
+      <div class="cell">
+        <div class="label">Stage</div>
+        <div class="value" id="stage">—</div>
+      </div>
+      <div class="cell">
+        <div class="label">Timer</div>
+        <div class="value timer" id="timer">0:00.00<small id="timer-frames">0f</small></div>
+      </div>
+    </section>
 
-<section class="context">
-  <div class="cell">
-    <div class="label">State</div>
-    <div class="value"><span id="state" class="state-pill s-idle">idle</span></div>
-  </div>
-  <div class="cell">
-    <div class="label">Character (port)</div>
-    <div class="value" id="character">—</div>
-  </div>
-  <div class="cell">
-    <div class="label">Stage</div>
-    <div class="value" id="stage">—</div>
-  </div>
-  <div class="cell">
-    <div class="label">Timer</div>
-    <div class="value timer" id="timer">0:00.00<small id="timer-frames">0f</small></div>
-  </div>
-</section>
+    <div class="profile-bar">
+      <label for="profile-select">Profile</label>
+      <select id="profile-select" disabled></select>
+      <span class="note" id="profile-note"></span>
+    </div>
 
-<div class="profile-bar">
-  <label for="profile-select">Profile</label>
-  <select id="profile-select" disabled></select>
-  <span class="note" id="profile-note"></span>
-</div>
+    <div class="splits-wrap">
+      <table class="splits">
+        <thead>
+          <tr>
+            <th class="idx">#</th>
+            <th class="label">Split</th>
+            <th>Time</th>
+            <th>Segment</th>
+            <th>PB</th>
+            <th>±PB</th>
+          </tr>
+        </thead>
+        <tbody id="splits-body"></tbody>
+      </table>
+    </div>
 
-<div class="splits-wrap">
-  <table class="splits">
-    <thead>
-      <tr>
-        <th class="idx">#</th>
-        <th class="label">Split</th>
-        <th>Time</th>
-        <th>Segment</th>
-        <th>PB</th>
-        <th>±PB</th>
-      </tr>
-    </thead>
-    <tbody id="splits-body"></tbody>
-  </table>
-</div>
+    <footer>
+      <button id="btn-reset">Reset run</button>
+      <button id="btn-clear-pbs" class="danger">Clear PBs (this profile)</button>
+      <span class="spacer"></span>
+      <span class="note">Custom-split editor: <em>coming soon</em></span>
+    </footer>
 
-<footer>
-  <button id="btn-reset">Reset run</button>
-  <button id="btn-clear-pbs" class="danger">Clear PBs (this profile)</button>
-  <span class="spacer"></span>
-  <span class="note">Custom-split editor: <em>coming soon</em></span>
-</footer>
-
-<script src="conditions.js"></script>
-<script src="storage.js"></script>
-<script src="profiles/default.js"></script>
-<script src="profiles.js"></script>
-<script src="engine.js"></script>
-<script src="app.js"></script>
-</body>
+    <script src="conditions.js"></script>
+    <script src="storage.js"></script>
+    <script src="profiles/default.js"></script>
+    <script src="profiles.js"></script>
+    <script src="engine.js"></script>
+    <script src="app.js"></script>
+  </body>
 </html>

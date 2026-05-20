@@ -1,6 +1,6 @@
 "use strict";
 
-const WS_ENDPOINT      = "ws://127.0.0.1:43501/ws";
+const WS_ENDPOINT = "ws://127.0.0.1:43501/ws";
 const LOOKUPS_ENDPOINT = "http://127.0.0.1:43501/lookups.json";
 const SUBSCRIBE = [
   "match.*",
@@ -16,11 +16,11 @@ const $ = (id) => document.getElementById(id);
 
 const state = {
   connected: false,
-  attached:  false,
-  process:   null,
-  pid:       null,
-  meta:      { game: "?", mapVersion: "?", lookupsVersion: "?" },
-  stats:     { snapshots: 0, deltas: 0, lagged: 0 },
+  attached: false,
+  process: null,
+  pid: null,
+  meta: { game: "?", mapVersion: "?", lookupsVersion: "?" },
+  stats: { snapshots: 0, deltas: 0, lagged: 0 },
 };
 
 const engine = new Engine_.Engine();
@@ -37,7 +37,9 @@ async function bootstrap() {
   try {
     const res = await fetch(LOOKUPS_ENDPOINT, { cache: "no-cache" });
     if (res.ok) lookups = await res.json();
-  } catch (_) { /* daemon may not be up yet; we'll fall back to ids */ }
+  } catch (_) {
+    /* daemon may not be up yet; we'll fall back to ids */
+  }
 
   try {
     profiles = await Profiles.loadProfiles();
@@ -59,12 +61,17 @@ function connect() {
     ws.send(JSON.stringify({ type: "hello", protocol: "1", subscribe: SUBSCRIBE }));
   });
   ws.addEventListener("message", (e) => {
-    let msg; try { msg = JSON.parse(e.data); } catch (_) { return; }
+    let msg;
+    try {
+      msg = JSON.parse(e.data);
+    } catch (_) {
+      return;
+    }
     handle(msg);
   });
   ws.addEventListener("close", (e) => {
     state.connected = false;
-    state.attached  = false;
+    state.attached = false;
     setStatus(`disconnected (${e.code})`, "s-closed");
     setTimeout(connect, 1500);
   });
@@ -74,19 +81,19 @@ function connect() {
 function handle(msg) {
   switch (msg.type) {
     case "welcome":
-      state.meta.game           = msg.game;
-      state.meta.mapVersion     = msg.mapVersion;
+      state.meta.game = msg.game;
+      state.meta.mapVersion = msg.mapVersion;
       state.meta.lookupsVersion = msg.lookupsVersion || "?";
       break;
     case "attach":
       state.attached = true;
-      state.process  = msg.process;
-      state.pid      = msg.pid;
+      state.process = msg.process;
+      state.pid = msg.pid;
       break;
     case "detach":
       state.attached = false;
-      state.process  = null;
-      state.pid      = null;
+      state.process = null;
+      state.pid = null;
       engine.reset({});
       break;
     case "snapshot":
@@ -140,9 +147,7 @@ function rebuildProfileSelector() {
   const sel = $("profile-select");
   sel.innerHTML = "";
   const charId = engine.snapshot().characterId;
-  const candidates = profiles.length
-    ? Profiles.profilesForCharacter(profiles, charId)
-    : [];
+  const candidates = profiles.length ? Profiles.profilesForCharacter(profiles, charId) : [];
   for (const p of candidates) {
     const opt = document.createElement("option");
     opt.value = p.id;
@@ -153,9 +158,7 @@ function rebuildProfileSelector() {
 
   const running = engine.snapshot().state === "RUNNING";
   sel.disabled = candidates.length === 0 || running;
-  $("profile-note").textContent = running
-    ? "(locked while a run is in progress)"
-    : "";
+  $("profile-note").textContent = running ? "(locked while a run is in progress)" : "";
 }
 
 $("profile-select").addEventListener("change", (e) => {
@@ -209,7 +212,9 @@ function recordResults(snap) {
   let prev = 0;
   for (const split of activeProfile.splits) {
     const fired = snap.splitsFired[split.id];
-    if (fired == null) { continue; }
+    if (fired == null) {
+      continue;
+    }
     const segment = fired - prev;
     if (golds[split.id] == null || segment < golds[split.id]) {
       golds[split.id] = segment;
@@ -268,7 +273,7 @@ function getMeleeTimestamp(frame) {
   const sign = frame < 0 ? -1 : 1;
   const f = Math.abs(frame);
   const whole = Math.floor(f / 60);
-  const decimal = Math.floor((f % 60) * 99 / 59) / 100;
+  const decimal = Math.floor(((f % 60) * 99) / 59) / 100;
   return sign * (whole + decimal);
 }
 
@@ -298,29 +303,29 @@ function render() {
   parts.push(`game: ${state.meta.game}`);
   parts.push(`map: ${state.meta.mapVersion}`);
   if (state.attached) parts.push(`pid ${state.pid} (${state.process})`);
-  else                parts.push("waiting for Dolphin");
+  else parts.push("waiting for Dolphin");
   $("meta").textContent = parts.join(" · ");
 
   $("cnt-snapshots").textContent = state.stats.snapshots;
-  $("cnt-deltas").textContent    = state.stats.deltas;
-  $("cnt-lagged").textContent    = state.stats.lagged;
+  $("cnt-deltas").textContent = state.stats.deltas;
+  $("cnt-lagged").textContent = state.stats.lagged;
 
   // state pill
   const stateEl = $("state");
-  const stateText = snap.state === "FINISHED"
-    ? `finished — ${snap.outcome || ""}`
-    : snap.state.toLowerCase();
+  const stateText =
+    snap.state === "FINISHED" ? `finished — ${snap.outcome || ""}` : snap.state.toLowerCase();
   stateEl.textContent = stateText;
-  stateEl.className = "state-pill s-" + snap.state.toLowerCase()
-    + (snap.state === "FINISHED" && snap.outcome && snap.outcome !== "complete" ? " fail" : "");
+  stateEl.className =
+    "state-pill s-" +
+    snap.state.toLowerCase() +
+    (snap.state === "FINISHED" && snap.outcome && snap.outcome !== "complete" ? " fail" : "");
 
   // context
-  $("character").textContent = snap.characterId == null
-    ? "—"
-    : `${characterName(snap.characterId)}  (P${snap.activePort})`;
+  $("character").textContent =
+    snap.characterId == null ? "—" : `${characterName(snap.characterId)}  (P${snap.activePort})`;
   $("stage").textContent = stageName(snap.stageId);
-  $("timer").innerHTML = formatMeleeTime(snap.elapsedFrames)
-    + `<small id="timer-frames">${snap.elapsedFrames}f</small>`;
+  $("timer").innerHTML =
+    formatMeleeTime(snap.elapsedFrames) + `<small id="timer-frames">${snap.elapsedFrames}f</small>`;
 
   // profile selector (state-dependent disable)
   const sel = $("profile-select");
@@ -345,9 +350,7 @@ function renderSplits(snap) {
     td.style.textAlign = "center";
     td.style.color = "var(--muted)";
     td.style.padding = "1rem";
-    td.textContent = profiles.length === 0
-      ? "No profiles loaded."
-      : "No profile selected.";
+    td.textContent = profiles.length === 0 ? "No profiles loaded." : "No profile selected.";
     tr.appendChild(td);
     body.appendChild(tr);
     return;
@@ -359,7 +362,8 @@ function renderSplits(snap) {
   let currentIdx = -1;
   for (let i = 0; i < activeProfile.splits.length; i++) {
     if (snap.splitsFired[activeProfile.splits[i].id] == null) {
-      currentIdx = i; break;
+      currentIdx = i;
+      break;
     }
   }
 
@@ -372,38 +376,46 @@ function renderSplits(snap) {
     if (hasFired) tr.classList.add("fired");
     if (i === currentIdx && snap.state === "RUNNING") tr.classList.add("current");
 
-    const idxTd = document.createElement("td"); idxTd.className = "idx"; idxTd.textContent = i + 1;
+    const idxTd = document.createElement("td");
+    idxTd.className = "idx";
+    idxTd.textContent = i + 1;
     tr.appendChild(idxTd);
 
-    const labelTd = document.createElement("td"); labelTd.className = "label";
+    const labelTd = document.createElement("td");
+    labelTd.className = "label";
     labelTd.textContent = split.description;
     tr.appendChild(labelTd);
 
-    const timeTd = document.createElement("td"); timeTd.className = "time";
+    const timeTd = document.createElement("td");
+    timeTd.className = "time";
     timeTd.textContent = hasFired ? formatMeleeTime(fired) : "—";
     tr.appendChild(timeTd);
 
-    const segTd = document.createElement("td"); segTd.className = "segment";
+    const segTd = document.createElement("td");
+    segTd.className = "segment";
     if (hasFired) {
       const seg = fired - prevFired;
       segTd.textContent = formatMeleeTime(seg);
-      const lo = split.frame_offset_min, hi = split.frame_offset_max;
+      const lo = split.frame_offset_min,
+        hi = split.frame_offset_max;
       if (lo != null && hi != null) {
-        if (seg < lo)       segTd.classList.add("early");
-        else if (seg > hi)  segTd.classList.add("late");
-        else                segTd.classList.add("ok");
+        if (seg < lo) segTd.classList.add("early");
+        else if (seg > hi) segTd.classList.add("late");
+        else segTd.classList.add("ok");
       }
     } else {
       segTd.textContent = "—";
     }
     tr.appendChild(segTd);
 
-    const pbTd = document.createElement("td"); pbTd.className = "pb";
+    const pbTd = document.createElement("td");
+    pbTd.className = "pb";
     const pbFrames = pb && pb.splits ? pb.splits[split.id] : null;
     pbTd.textContent = pbFrames != null ? formatMeleeTime(pbFrames) : "—";
     tr.appendChild(pbTd);
 
-    const deltaTd = document.createElement("td"); deltaTd.className = "delta";
+    const deltaTd = document.createElement("td");
+    deltaTd.className = "delta";
     if (hasFired && pbFrames != null) {
       const d = fired - pbFrames;
       deltaTd.textContent = formatDelta(d);

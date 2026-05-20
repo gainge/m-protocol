@@ -2,17 +2,17 @@
 
 // ControllerTile comes from controller.js loaded earlier.
 
-const ENDPOINT  = "ws://127.0.0.1:43501/ws";
+const ENDPOINT = "ws://127.0.0.1:43501/ws";
 const SUBSCRIBE = ["controller.*"];
 
 const state = {
   connected: false,
-  attached:  false,
-  process:   null,
-  pid:       null,
-  values:    Object.create(null),
-  stats:     { snapshots: 0, deltas: 0, lagged: 0 },
-  meta:      { game: "?", mapVersion: "?", frame: 0 },
+  attached: false,
+  process: null,
+  pid: null,
+  values: Object.create(null),
+  stats: { snapshots: 0, deltas: 0, lagged: 0 },
+  meta: { game: "?", mapVersion: "?", frame: 0 },
 };
 
 const $ = (id) => document.getElementById(id);
@@ -40,12 +40,16 @@ function connect() {
   });
   ws.addEventListener("message", (e) => {
     let msg;
-    try { msg = JSON.parse(e.data); } catch (_) { return; }
+    try {
+      msg = JSON.parse(e.data);
+    } catch (_) {
+      return;
+    }
     handle(msg);
   });
   ws.addEventListener("close", (e) => {
     state.connected = false;
-    state.attached  = false;
+    state.attached = false;
     setStatus(`disconnected (${e.code})`, "s-closed");
     setTimeout(connect, 1500);
   });
@@ -55,22 +59,22 @@ function connect() {
 function handle(msg) {
   switch (msg.type) {
     case "welcome":
-      state.meta.game       = msg.game;
+      state.meta.game = msg.game;
       state.meta.mapVersion = msg.mapVersion;
-      state.meta.frame      = msg.frame || 0;
+      state.meta.frame = msg.frame || 0;
       renderMeta();
       break;
     case "attach":
       state.attached = true;
-      state.process  = msg.process;
-      state.pid      = msg.pid;
+      state.process = msg.process;
+      state.pid = msg.pid;
       renderMeta();
       break;
     case "detach":
       state.attached = false;
-      state.process  = null;
-      state.pid      = null;
-      state.values   = Object.create(null);
+      state.process = null;
+      state.pid = null;
+      state.values = Object.create(null);
       renderMeta();
       break;
     case "snapshot":
@@ -116,14 +120,14 @@ function renderMeta() {
   parts.push(`game: ${state.meta.game}`);
   parts.push(`map: ${state.meta.mapVersion}`);
   if (state.attached) parts.push(`pid ${state.pid} (${state.process})`);
-  else                parts.push("waiting for Dolphin");
+  else parts.push("waiting for Dolphin");
   $("meta").textContent = parts.join(" · ");
 }
 
 function renderCounters() {
   $("cnt-snapshots").textContent = state.stats.snapshots;
-  $("cnt-deltas").textContent    = state.stats.deltas;
-  $("cnt-lagged").textContent    = state.stats.lagged;
+  $("cnt-deltas").textContent = state.stats.deltas;
+  $("cnt-lagged").textContent = state.stats.lagged;
 }
 
 let laggedTimer = null;

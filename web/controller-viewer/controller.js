@@ -22,21 +22,21 @@
 
 const TINT_TARGETS = {
   // Face buttons — outline shows always, filled shows when pressed.
-  "a-outline":      { file: "a-outline.png",      color: "a" },
-  "a-filled":       { file: "a-filled.png",       color: "a" },
-  "b-outline":      { file: "b-outline.png",      color: "b" },
-  "b-filled":       { file: "b-filled.png",       color: "b" },
-  "x-outline":      { file: "x-outline.png",      color: "x" },
-  "x-filled":       { file: "x-filled.png",       color: "x" },
-  "y-outline":      { file: "y-outline.png",      color: "y" },
-  "y-filled":       { file: "y-filled.png",       color: "y" },
-  "z-outline":      { file: "z-outline.png",      color: "z" },
-  "z-filled":       { file: "z-filled.png",       color: "z" },
-  "start-outline":  { file: "start-outline.png",  color: "start" },
-  "start-filled":   { file: "start-filled.png",   color: "start" },
+  "a-outline": { file: "a-outline.png", color: "a" },
+  "a-filled": { file: "a-filled.png", color: "a" },
+  "b-outline": { file: "b-outline.png", color: "b" },
+  "b-filled": { file: "b-filled.png", color: "b" },
+  "x-outline": { file: "x-outline.png", color: "x" },
+  "x-filled": { file: "x-filled.png", color: "x" },
+  "y-outline": { file: "y-outline.png", color: "y" },
+  "y-filled": { file: "y-filled.png", color: "y" },
+  "z-outline": { file: "z-outline.png", color: "z" },
+  "z-filled": { file: "z-filled.png", color: "z" },
+  "start-outline": { file: "start-outline.png", color: "start" },
+  "start-filled": { file: "start-filled.png", color: "start" },
   // C-stick: gate frame, moving stick outline, moving stick body — all yellow.
-  "c-stick-gate":   { file: "c-stick-gate.png",   color: "cstick" },
-  "c-stick":        { file: "c-stick.png",        color: "cstick" },
+  "c-stick-gate": { file: "c-stick-gate.png", color: "cstick" },
+  "c-stick": { file: "c-stick.png", color: "cstick" },
   "c-stick-filled": { file: "c-stick-filled.png", color: "cstick" },
 };
 
@@ -52,9 +52,11 @@ function loadImage(src) {
 }
 
 async function preloadTintedMasks() {
-  await Promise.all(Object.entries(TINT_TARGETS).map(async ([key, t]) => {
-    TINT_IMGS[key] = await loadImage("assets/" + t.file);
-  }));
+  await Promise.all(
+    Object.entries(TINT_TARGETS).map(async ([key, t]) => {
+      TINT_IMGS[key] = await loadImage("assets/" + t.file);
+    })
+  );
 }
 
 function makeTintedCanvas(key) {
@@ -78,25 +80,25 @@ function makeTintedCanvas(key) {
 // corner of the 128×128 image, in the 512×256 reference frame.
 
 const BUTTONS = [
-  { id: "a",     bit: BTN.A,     x: 332, y:  48, cls: "btn-a" },
-  { id: "b",     bit: BTN.B,     x: 272, y:  92, cls: "btn-b" },
-  { id: "x",     bit: BTN.X,     x: 394, y:  32, cls: "btn-x" },
-  { id: "y",     bit: BTN.Y,     x: 316, y: -16, cls: "btn-y" },
-  { id: "z",     bit: BTN.Z,     x: 384, y: -32, cls: "btn-z" },
-  { id: "start", bit: BTN.START, x: 256, y:  26, cls: "btn-start" },
+  { id: "a", bit: BTN.A, x: 332, y: 48, cls: "btn-a" },
+  { id: "b", bit: BTN.B, x: 272, y: 92, cls: "btn-b" },
+  { id: "x", bit: BTN.X, x: 394, y: 32, cls: "btn-x" },
+  { id: "y", bit: BTN.Y, x: 316, y: -16, cls: "btn-y" },
+  { id: "z", bit: BTN.Z, x: 384, y: -32, cls: "btn-z" },
+  { id: "start", bit: BTN.START, x: 256, y: 26, cls: "btn-start" },
 ];
 
 const DPAD_DIRS = [
-  { id: "up",    bit: BTN.D_UP    },
-  { id: "down",  bit: BTN.D_DOWN  },
-  { id: "left",  bit: BTN.D_LEFT  },
+  { id: "up", bit: BTN.D_UP },
+  { id: "down", bit: BTN.D_DOWN },
+  { id: "left", bit: BTN.D_LEFT },
   { id: "right", bit: BTN.D_RIGHT },
 ];
 
 const DPAD_POS = { x: 108, y: 144 };
-const JOY_GATE_POS = { x: 22, y: 52 };       // 128×128
-const CSTICK_GATE_POS = { x: 176, y: 52 };   // 128×128
-const STICK_TRAVEL_JOY = 44;     // px of translation per ±1 axis input
+const JOY_GATE_POS = { x: 22, y: 52 }; // 128×128
+const CSTICK_GATE_POS = { x: 176, y: 52 }; // 128×128
+const STICK_TRAVEL_JOY = 44; // px of translation per ±1 axis input
 const STICK_TRAVEL_CSTICK = 32;
 
 // Trigger bar positions (standard non-Slippi-replay layout from default.lua):
@@ -127,10 +129,18 @@ class ControllerTile {
 
     // Sticks
     this.joyStick = this._makeStick(
-      JOY_GATE_POS, "joystick-gate.png", "joystick.png", STICK_TRAVEL_JOY, "joy"
+      JOY_GATE_POS,
+      "joystick-gate.png",
+      "joystick.png",
+      STICK_TRAVEL_JOY,
+      "joy"
     );
     this.cStick = this._makeStick(
-      CSTICK_GATE_POS, "c-stick-gate.png", "c-stick.png", STICK_TRAVEL_CSTICK, "cstick"
+      CSTICK_GATE_POS,
+      "c-stick-gate.png",
+      "c-stick.png",
+      STICK_TRAVEL_CSTICK,
+      "cstick"
     );
 
     // D-pad
@@ -173,13 +183,23 @@ class ControllerTile {
     // OUTLINE is the colored ring (+ letter), always visible — establishes
     // the button's identity at rest. FILLED is the solid colored disc, shown
     // only when the button is pressed (toggled via the `.on` class).
-    const outline = this._placeCanvas(makeTintedCanvas(`${b.id}-outline`),
-                                      b.x, b.y, 128, 128,
-                                      `btn ${b.cls} btn-outline`);
+    const outline = this._placeCanvas(
+      makeTintedCanvas(`${b.id}-outline`),
+      b.x,
+      b.y,
+      128,
+      128,
+      `btn ${b.cls} btn-outline`
+    );
     this.root.appendChild(outline);
-    const filled = this._placeCanvas(makeTintedCanvas(`${b.id}-filled`),
-                                     b.x, b.y, 128, 128,
-                                     `btn ${b.cls} btn-filled`);
+    const filled = this._placeCanvas(
+      makeTintedCanvas(`${b.id}-filled`),
+      b.x,
+      b.y,
+      128,
+      128,
+      `btn ${b.cls} btn-filled`
+    );
     this.root.appendChild(filled);
     return { outline, filled };
   }
@@ -362,10 +382,9 @@ class ControllerTile {
     // Add a small perspective tilt proportional to displacement so the stick
     // reads as tilted into the distance, approximating the Lua perspective
     // transform without porting the quad math.
-    const rotY = x * 18;   // degrees
+    const rotY = x * 18; // degrees
     const rotX = y * 18;
-    const transform =
-      `translate3d(${tx}px, ${ty}px, 0) rotateY(${rotY}deg) rotateX(${rotX}deg)`;
+    const transform = `translate3d(${tx}px, ${ty}px, 0) rotateY(${rotY}deg) rotateX(${rotX}deg)`;
     stick.stick.style.transform = transform;
     if (stick.filled) stick.filled.style.transform = transform;
   }

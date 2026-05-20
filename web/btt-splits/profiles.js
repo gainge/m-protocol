@@ -22,9 +22,7 @@ async function loadProfiles() {
 // Profiles that apply to a given character id: those whose character_id
 // matches, plus the wildcard fallbacks (character_id === null).
 function profilesForCharacter(profiles, characterId) {
-  return profiles.filter(
-    (p) => p.character_id === characterId || p.character_id == null,
-  );
+  return profiles.filter((p) => p.character_id === characterId || p.character_id == null);
 }
 
 // Resolve which profile should be active for the given character. Order:
@@ -36,8 +34,7 @@ function resolveActiveProfile(profiles, characterId) {
   const stored = Storage_.getActiveProfileId(characterId);
   if (stored) {
     const hit = profiles.find(
-      (p) => p.id === stored
-        && (p.character_id === characterId || p.character_id == null),
+      (p) => p.id === stored && (p.character_id === characterId || p.character_id == null)
     );
     if (hit) return hit;
   }

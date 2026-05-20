@@ -7,7 +7,9 @@ const Lookups = (function () {
     try {
       const res = await fetch(LOOKUPS_ENDPOINT, { cache: "no-cache" });
       if (res.ok) data = await res.json();
-    } catch (_) { /* daemon may not be up; fall back to ids */ }
+    } catch (_) {
+      /* daemon may not be up; fall back to ids */
+    }
   }
 
   function _row(table, id) {

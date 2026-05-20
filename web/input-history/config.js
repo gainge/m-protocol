@@ -1,6 +1,6 @@
 "use strict";
 
-const WS_ENDPOINT      = "ws://127.0.0.1:43501/ws";
+const WS_ENDPOINT = "ws://127.0.0.1:43501/ws";
 const LOOKUPS_ENDPOINT = "http://127.0.0.1:43501/lookups.json";
 
 const CONFIG = {
@@ -15,9 +15,9 @@ const CONFIG = {
 };
 
 const TIMER_START_FRAME = -124;
-const FRAME_RATE        = 59.94;
+const FRAME_RATE = 59.94;
 
-const LS_PORT     = "input-history:port";
+const LS_PORT = "input-history:port";
 const LS_FIDELITY = "input-history:fidelity";
 
 (function loadPrefs() {
@@ -29,8 +29,18 @@ const LS_FIDELITY = "input-history:fidelity";
     }
     const f = localStorage.getItem(LS_FIDELITY);
     if (f === "frame_perfect" || f === "debounced") CONFIG.fidelity = f;
-  } catch (_) { /* localStorage unavailable */ }
+  } catch (_) {
+    /* localStorage unavailable */
+  }
 })();
 
-function savePort(n)     { try { localStorage.setItem(LS_PORT, String(n)); } catch (_) {} }
-function saveFidelity(f) { try { localStorage.setItem(LS_FIDELITY, f); } catch (_) {} }
+function savePort(n) {
+  try {
+    localStorage.setItem(LS_PORT, String(n));
+  } catch (_) {}
+}
+function saveFidelity(f) {
+  try {
+    localStorage.setItem(LS_FIDELITY, f);
+  } catch (_) {}
+}
