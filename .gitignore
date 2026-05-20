@@ -36,6 +36,7 @@ Thumbs.db
 # Project-local
 /runs/
 /logs/
+/csv/
 *.log
 
 # Build output (binary).
