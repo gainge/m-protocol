@@ -1,34 +1,24 @@
-.PHONY: windows clean map lookups embed-map embed-lookups embed
+.PHONY: windows clean gen
+
+GEN := go run ./tools/mapgen
 
 # Cross-compile from WSL Linux (or any host) to windows/amd64.
 # Output is placed at bin/m-protocold.exe under the repo, which on this
 # checkout is /mnt/c/.../m-protocol/bin — directly accessible from Windows.
-windows: embed
+windows: gen
 	GOOS=windows GOARCH=amd64 go build -o bin/m-protocold.exe ./cmd/m-protocold
 
-# Refresh the embedded copies of the canonical map and lookups so the
-# resulting binary carries the latest schema. All committed files are
-# kept in sync with their sources by these copy targets.
-embed: embed-map embed-lookups
-embed-map: internal/memmap/default.json
-embed-lookups: internal/lookups/default.json
+# Regenerate the embedded map + lookups JSON from the canonical YAML sources
+# in maps/. Output lands directly under internal/*/default.json which the
+# Go //go:embed directives pick up at compile time. The JSON is not checked
+# in — `make gen` is required before any `go build`.
+gen: internal/memmap/default.json internal/lookups/default.json
 
-internal/memmap/default.json: maps/GALE01-02.json
-	cp $< $@
+internal/memmap/default.json: maps/GALE01-02.yaml tools/mapgen/main.go
+	$(GEN) -kind=map     -in=$< -out=$@
 
-internal/lookups/default.json: maps/GALE01-02.lookups.json
-	cp $< $@
-
-# Regenerate maps/GALE01-02.json from the in-tree Lua source.
-# Edit tools/GALE01-2.lua (the local source of truth, originally seeded from
-# btt-input-history/modules/games/GALE01-2.lua) and re-run this target.
-map:
-	lua tools/lua-map-to-json.lua
-
-# Regenerate maps/GALE01-02.lookups.json from the in-tree Lua source.
-# Edit tools/GALE01-2.lookups.lua and re-run this target.
-lookups:
-	lua tools/lua-lookups-to-json.lua
+internal/lookups/default.json: maps/GALE01-02.lookups.yaml tools/mapgen/main.go
+	$(GEN) -kind=lookups -in=$< -out=$@
 
 clean:
-	rm -rf bin/
+	rm -rf bin/ internal/memmap/default.json internal/lookups/default.json

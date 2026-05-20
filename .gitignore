@@ -37,3 +37,14 @@ Thumbs.db
 /runs/
 /logs/
 *.log
+
+# Build output (binary).
+/bin/
+
+# Generated map/lookups JSON. Canonical sources are maps/*.yaml; `make gen`
+# (or implicitly `make windows`) emits the JSON consumed both by //go:embed
+# (internal/*/default.json) and by the daemon's -map / -lookups flags
+# (maps/*.json).
+maps/*.json
+internal/memmap/default.json
+internal/lookups/default.json

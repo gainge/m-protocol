@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Build the m-protocold Windows executable.
 #
-# Wraps `make windows` so the canonical build (including the embed-map prereq
-# that copies maps/GALE01-02.json into internal/memmap/default.json) always
-# runs. See CLAUDE.md "Map embedding contract" for why this matters.
+# Wraps `make windows` so the canonical build (including the `gen` prereq
+# that runs tools/mapgen to produce internal/{memmap,lookups}/default.json
+# from maps/*.yaml) always runs. See CLAUDE.md "Map embedding contract".
 #
 # Output: bin/m-protocold.exe (relative to repo root).
 set -euo pipefail

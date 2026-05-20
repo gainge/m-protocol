@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # Validate Go changes for m-protocol.
 #
-# Runs three stages:
+# Runs four stages:
+#   0. make gen                                (YAML → embedded JSON; required
+#                                               before any go vet/build because
+#                                               internal/{memmap,lookups}/embed.go
+#                                               //go:embed default.json files
+#                                               that mapgen produces)
 #   1. go vet ./...
 #   2. go build ./...                          (Linux: exercises stub_other.go)
 #   3. GOOS=windows GOARCH=amd64 go build ...  (compiles real windows.go)
@@ -17,6 +22,9 @@ cd "$REPO_ROOT"
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"; rm -f "$REPO_ROOT/m-protocold"' EXIT
+
+echo "[0/3] make gen (YAML → embedded JSON)"
+make gen
 
 echo "[1/3] go vet ./..."
 go vet ./...
