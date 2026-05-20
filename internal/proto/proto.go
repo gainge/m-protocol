@@ -1,21 +1,5 @@
 // Package proto defines the m-protocol wire format and a WebSocket
 // server that exposes engine output to local consumers.
-//
-// Milestone 4 implements the minimum viable protocol:
-//
-//	→ client→server (once, immediately after connect)
-//	  { "type": "hello", "protocol": "1", "subscribe": [...] }
-//
-//	← server→client
-//	  { "type": "welcome", "protocol": "1", "game": "...", "mapVersion": "...", "lookupsVersion": "...", "frame": N }
-//	  { "type": "snapshot", "frame": N, "values": { path: value, ... } }
-//	  { "type": "delta",    "frame": N, "values": { path: newValue, ... } }
-//	  { "type": "attach",   "process": "...", "pid": N }
-//	  { "type": "detach" }
-//
-// `subscribe` in hello is accepted but ignored in milestone 4 — every
-// connected client receives every path. Subscription filtering lands
-// in milestone 5.
 package proto
 
 // Version is the protocol version this binary speaks. Bump on any
@@ -57,7 +41,7 @@ type Message struct {
 	Dropped uint64 `json:"dropped,omitempty"`
 }
 
-// Message type constants. Keep the list ≤ 10 per docs/plan.md.
+// Message type constants. Keep the list ≤ 10
 const (
 	TypeHello    = "hello"
 	TypeWelcome  = "welcome"

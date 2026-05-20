@@ -1,10 +1,6 @@
 // Package memmap loads a JSON memory map (produced by tools/lua-map-to-json.lua)
 // and exposes its fields to the daemon. Maps are keyed by game id and version
 // and shape the daemon's read schedule + the wire protocol's path namespace.
-//
-// Milestone 2 only consumes direct (non-pointer) fields. Pointer fields are
-// preserved in the parsed map so the milestone 3+ diff engine can chase them
-// without re-parsing.
 package memmap
 
 import (
@@ -71,8 +67,7 @@ func (k Kind) String() string {
 	return "unknown"
 }
 
-// parseKind normalizes the type aliases used by the Lua source maps
-// (matching the dispatch table in btt-input-history/modules/memory/init.lua).
+// parseKind normalizes the type aliases
 func parseKind(s string) (Kind, error) {
 	switch strings.ToLower(s) {
 	case "bool":
@@ -229,9 +224,7 @@ func parseHexU32(s string) (uint32, error) {
 	return uint32(v), nil
 }
 
-// DirectFields returns the subset of top-level fields whose Type is a
-// primitive (not pointer) — these can be read in milestone 2 without
-// pointer chasing.
+// DirectFields returns the subset of top-level fields whose Type is a primitive (not pointer)
 func (m *Map) DirectFields() []Field {
 	out := make([]Field, 0, len(m.Fields))
 	for _, f := range m.Fields {

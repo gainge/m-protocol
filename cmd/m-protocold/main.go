@@ -1,8 +1,7 @@
-// m-protocold milestone 4 spike: load embedded memory map, attach to
-// Dolphin, run a diff engine at ~60Hz, and broadcast snapshot/delta
-// frames over a local WebSocket to a single connected client. Stdout
+// Load embedded memory map, attach to Dolphin, run a 
+// diff engine at ~60Hz, and broadcast snapshot/delta frames 
+// over a local WebSocket to a single connected client. Stdout
 // also continues to receive a debug-friendly stream of the same data.
-// See docs/plan.md.
 package main
 
 import (
@@ -152,8 +151,7 @@ func loadLookups(path string) (*lookups.Lookups, string) {
 }
 
 // processNameOf returns a display string for the attached emulator.
-// osmem doesn't surface the process name yet — milestone 4 reports a
-// placeholder; future milestones can plumb it through.
+// osmem doesn't surface the process name yet, so this is currently a hardcoded "Dolphin"
 func processNameOf(_ osmem.Handle) string {
 	return "Dolphin"
 }

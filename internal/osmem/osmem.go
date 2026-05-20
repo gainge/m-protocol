@@ -1,9 +1,8 @@
 // Package osmem provides OS-specific attachment to a running Dolphin
 // emulator process and raw reads from emulated GameCube memory.
 //
-// Only the Windows implementation is real in milestone 1. Other platforms
-// compile but Attach returns an error so editor/tooling builds on non-
-// Windows hosts (e.g. WSL) still succeed.
+// Only the Windows implementation is real - Other platforms
+// compile but Attach returns an error
 package osmem
 
 import "errors"

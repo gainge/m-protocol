@@ -5,8 +5,7 @@ import _ "embed"
 // default.json is a build-time copy of maps/GALE01-02.json kept here
 // because Go's //go:embed cannot reach outside the importing package's
 // directory. The Makefile refreshes it before building; both files are
-// committed so a clean checkout builds without first running the
-// Lua → JSON converter.
+// committed so a clean checkout builds
 //
 //go:embed default.json
 var defaultMapBytes []byte

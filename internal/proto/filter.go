@@ -5,7 +5,7 @@ import "strings"
 // Filter is a compiled set of subscription patterns evaluated against
 // memory-map paths like "match.paused" or "player.1.position_x".
 //
-// Supported pattern forms (kept intentionally small for milestone 5):
+// Currently supported pattern forms:
 //
 //   - "*"             matches every path
 //   - "match.*"       matches anything starting with "match."
@@ -15,7 +15,7 @@ import "strings"
 // An empty pattern list also matches everything — a client that sends
 // {"subscribe": []} is treated as "send me everything". A pattern of
 // the form "x.*.y" (wildcard in the middle) is currently treated as
-// exact and will never match anything; revisit if a real use case
+// exact and will never match anything; can revisit if a real use case
 // shows up.
 type Filter struct {
 	matchAll bool

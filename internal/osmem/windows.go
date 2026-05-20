@@ -17,10 +17,8 @@ var dolphinProcessNames = []string{
 	"Dolphin.exe",
 	"Slippi Dolphin.exe",
 	"Slippi_Dolphin.exe",
-	"Citrus Dolphin.exe",
 	"DolphinWx.exe",
 	"DolphinQt2.exe",
-	"Project Rio.exe",
 }
 
 const (
@@ -114,8 +112,6 @@ func findDolphinPID() (uint32, string, error) {
 // findGCBase scans the target's address space for the MEM_MAPPED region
 // that Dolphin uses to host emulated GameCube RAM, and returns the host
 // address corresponding to GC 0x80000000.
-//
-// Ported from btt-input-history/modules/memory/windows.lua:297-318.
 func findGCBase(process windows.Handle) (uintptr, error) {
 	var addr uintptr
 	const maxAddr = uintptr(0x7FFFFFFFFFFF) // user-mode upper bound on x64
