@@ -12,7 +12,7 @@ const state = {
   pid: null,
   values: Object.create(null),
   stats: { snapshots: 0, deltas: 0, lagged: 0 },
-  meta: { game: "?", mapVersion: "?", frame: 0 },
+  meta: { game: "?", mapVersion: "?", tick: 0 },
 };
 
 const $ = (id) => document.getElementById(id);
@@ -61,7 +61,7 @@ function handle(msg) {
     case "welcome":
       state.meta.game = msg.game;
       state.meta.mapVersion = msg.mapVersion;
-      state.meta.frame = msg.frame || 0;
+      state.meta.tick = msg.tick || 0;
       renderMeta();
       break;
     case "attach":
@@ -82,12 +82,12 @@ function handle(msg) {
       // stale paths from the previous session before merging.
       state.values = Object.create(null);
       mergeValues(msg.values);
-      state.meta.frame = msg.frame || state.meta.frame;
+      state.meta.tick = msg.tick || state.meta.tick;
       state.stats.snapshots++;
       break;
     case "delta":
       mergeValues(msg.values);
-      state.meta.frame = msg.frame || state.meta.frame;
+      state.meta.tick = msg.tick || state.meta.tick;
       state.stats.deltas++;
       break;
     case "lagged":

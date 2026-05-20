@@ -46,7 +46,7 @@ type serverState struct {
 	attached bool
 	process  string
 	pid      uint32
-	frame    uint64
+	tick     uint64
 	values   map[string]any
 }
 
@@ -133,7 +133,7 @@ func (s *Server) OnAttach(process string, pid uint32) {
 	s.state.process = process
 	s.state.pid = pid
 	s.state.values = make(map[string]any)
-	s.state.frame = 0
+	s.state.tick = 0
 	clients := s.snapshotClients()
 	s.mu.Unlock()
 	msg := Message{Type: TypeAttach, Process: process, PID: pid}
@@ -156,9 +156,9 @@ func (s *Server) OnDetach() {
 	}
 }
 
-func (s *Server) OnSnapshot(frame uint64, values map[string]any) {
+func (s *Server) OnSnapshot(tick uint64, values map[string]any) {
 	s.mu.Lock()
-	s.state.frame = frame
+	s.state.tick = tick
 	s.state.values = make(map[string]any, len(values))
 	for k, v := range values {
 		s.state.values[k] = v
@@ -170,16 +170,16 @@ func (s *Server) OnSnapshot(frame uint64, values map[string]any) {
 		if filtered == nil && !cc.filter.matchAll {
 			continue
 		}
-		s.send(cc, Message{Type: TypeSnapshot, Frame: frame, Values: filtered}, true)
+		s.send(cc, Message{Type: TypeSnapshot, Tick: tick, Values: filtered}, true)
 	}
 }
 
-func (s *Server) OnDelta(frame uint64, values map[string]any) {
+func (s *Server) OnDelta(tick uint64, values map[string]any) {
 	if len(values) == 0 {
 		return
 	}
 	s.mu.Lock()
-	s.state.frame = frame
+	s.state.tick = tick
 	for k, v := range values {
 		s.state.values[k] = v
 	}
@@ -190,7 +190,7 @@ func (s *Server) OnDelta(frame uint64, values map[string]any) {
 		if len(filtered) == 0 {
 			continue
 		}
-		s.send(cc, Message{Type: TypeDelta, Frame: frame, Values: filtered}, true)
+		s.send(cc, Message{Type: TypeDelta, Tick: tick, Values: filtered}, true)
 	}
 }
 
@@ -322,7 +322,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		Game:           s.game,
 		MapVersion:     s.mapVer,
 		LookupsVersion: s.snapshotLookupsVersion(),
-		Frame:          s.state.frame,
+		Tick:           s.state.tick,
 	}
 	cc.outbound <- welcome
 	if s.state.attached {
@@ -332,7 +332,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 			if values != nil || filter.matchAll {
 				cc.outbound <- Message{
 					Type:   TypeSnapshot,
-					Frame:  s.state.frame,
+					Tick:   s.state.tick,
 					Values: values,
 				}
 			}

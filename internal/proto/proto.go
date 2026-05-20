@@ -25,7 +25,12 @@ type Message struct {
 	Game           string `json:"game,omitempty"`
 	MapVersion     string `json:"mapVersion,omitempty"`
 	LookupsVersion string `json:"lookupsVersion,omitempty"`
-	Frame          uint64 `json:"frame,omitempty"`
+
+	// Tick is the daemon's per-poll counter (~60Hz local). It is NOT the
+	// in-game GC frame — for that, subscribe to `match.timer.frame`. This
+	// field used to be named `frame`; renamed to disambiguate from the
+	// memory-map `frame` path and from `match.timer.frame`.
+	Tick uint64 `json:"tick,omitempty"`
 
 	// hello (client→server)
 	Subscribe []string `json:"subscribe,omitempty"`

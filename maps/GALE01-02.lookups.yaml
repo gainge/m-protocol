@@ -1668,6 +1668,13 @@ tables:
     "97":
       name: Brinstar
       filename: zebes
+  # Stage geometry (camera + blast-zone bounds, btargets count, homerun
+  # distance) is NOT mirrored here — it streams live from the memory map
+  # at stage.camera.* / stage.blast.* / stage.btargets.* / stage.homerun.*
+  # (read from the static stage struct at 0x8049E6C8). Consumers that need
+  # per-stage extents should subscribe to `stage.*` rather than expecting
+  # static values in this table. Source: maps/GALE01-02.yaml stage_info
+  # template and csv/SSBM Data Sheet (1.02) - Stage Data Offsets.csv.
   stages:
     "10":
       name: Yoshi's Story

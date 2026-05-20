@@ -159,7 +159,7 @@
             const keys = Object.keys(msg.values || {});
             stats.snapshots++;
             keys.forEach((k) => stats.paths.add(k));
-            logLine(`← snapshot frame=${msg.frame} (${keys.length} values)`, "recv");
+            logLine(`← snapshot tick=${msg.tick} (${keys.length} values)`, "recv");
           } else if (msg.type === "delta") {
             const keys = Object.keys(msg.values || {});
             stats.deltas++;
@@ -167,7 +167,7 @@
             // Tag a sample of paths so we can eyeball that the filter is honored.
             const sample =
               keys.slice(0, 3).join(", ") + (keys.length > 3 ? `, +${keys.length - 3} more` : "");
-            logLine(`← delta frame=${msg.frame} (${keys.length}) [${sample}]`, "recv");
+            logLine(`← delta tick=${msg.tick} (${keys.length}) [${sample}]`, "recv");
           } else if (msg.type === "lagged") {
             stats.lagged++;
             logLine(`← lagged: dropped ${msg.dropped} frame(s)`, "lagged");

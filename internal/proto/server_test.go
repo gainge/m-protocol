@@ -154,8 +154,8 @@ func TestInitialSnapshotAfterAttach(t *testing.T) {
 	if welcome.Type != TypeWelcome {
 		t.Fatalf("frame 1: expected welcome, got %q", welcome.Type)
 	}
-	if welcome.Frame != 7 {
-		t.Errorf("welcome.frame: got %d, want 7 (latest cached)", welcome.Frame)
+	if welcome.Tick != 7 {
+		t.Errorf("welcome.tick: got %d, want 7 (latest cached)", welcome.Tick)
 	}
 
 	attach := readMsg(t, c, 2*time.Second)
@@ -213,8 +213,8 @@ func TestDeltaFilteredAfterConnect(t *testing.T) {
 	srv.OnDelta(12, map[string]any{"match.paused": false}) // this one passes filter
 
 	msg = readMsg(t, c, 2*time.Second)
-	if msg.Type != TypeDelta || msg.Frame != 12 {
-		t.Fatalf("expected delta frame=12 (frame 11 fully filtered), got %+v", msg)
+	if msg.Type != TypeDelta || msg.Tick != 12 {
+		t.Fatalf("expected delta tick=12 (tick 11 fully filtered), got %+v", msg)
 	}
 }
 
