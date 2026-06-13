@@ -42,6 +42,17 @@ const Recorder = (function () {
 
   const MOVEMENT_CONTROL = 0x64;
 
+  // The global `frame` counter (0x80479D60) resets to ~0 at stage load and reads
+  // ~124 at GO!. A fresh run's baseline must anchor in that countdown range, so
+  // we only START a run when raw `frame` is at/below this — OR the match is
+  // already playing (attach-mid-run, where a high frame is legit, not stale).
+  // The earliest start hooks (menu.minor → INGAME) fire BEFORE the counter
+  // resets; without this gate the run anchors on the previous context's stale
+  // frame and must be re-baselined a tick later — the visible "sticky last-held
+  // inputs" flicker on reset. 150 leaves headroom past GO! (~124) for a slightly
+  // late hook while still rejecting a stale counter (typically hundreds+).
+  const COUNTDOWN_MAX_FRAME = 150;
+
   const BTT_STAGES = {
     0x28: "Mario Target Test",
     0x29: "Captain Falcon Target Test",
@@ -169,7 +180,13 @@ const Recorder = (function () {
     run.result.code = resultCode;
     run.result.name = resultName(resultCode);
     run.result.endFrame = endFrame;
-    run.result.elapsedFrames = endFrame - run.startFrame;
+    // `endFrame` is already GO-relative (frame + TIMER_START_FRAME, so GO! = 0),
+    // so it IS the in-game BTT timer value at completion — the run total,
+    // measured from GO!. Do NOT subtract run.startFrame: the start hooks anchor
+    // at stage load (~124 frames before GO!), so that subtraction re-adds the
+    // entire "Ready…GO!" countdown and inflates every recorded time by ~2s.
+    // Mirrors btt-splits' elapsedFrames = currentFrame (engine.js:421).
+    run.result.elapsedFrames = endFrame;
     run.result.elapsedMs = framesToMs(run.result.elapsedFrames);
     recordEventOn(run, "result", { code: resultCode, name: run.result.name }, endFrame);
   }
@@ -203,6 +220,18 @@ const Recorder = (function () {
     const stageId = values["stage.id"];
     if (!isBTTStage(stageId)) return null;
 
+    // Anchor only on a clean countdown frame (see COUNTDOWN_MAX_FRAME). A stale
+    // pre-reset frame is deferred here; the frame-reset detector (Hook 0) or a
+    // post-reset start hook re-fires startRun once `frame` has actually reset,
+    // so the run anchors exactly once on a fresh frame. Attach-mid-run
+    // (match.playing already true) is allowed through at whatever frame we
+    // attached on, since no reset is coming to clean it up.
+    const rawFrame = values["frame"];
+    const playing = values["match.playing"] === true;
+    if (!playing && !(typeof rawFrame === "number" && rawFrame <= COUNTDOWN_MAX_FRAME)) {
+      return null;
+    }
+
     const cb = `controller.${port}`;
     const ent = `player.${port}.entity.action_state`;
     const ax = values[`${cb}.joystick.x`] || 0;
@@ -212,7 +241,8 @@ const Recorder = (function () {
     // frame onward regardless of which start hook actually won the race.
     // Without this, a late hook (e.g. match.playing → true at ~GO!) would
     // clip the timeline so the user couldn't scroll back to the countdown.
-    // meta.startFrame still tracks the real hook-fire frame for elapsed calcs.
+    // meta.startFrame still records the real hook-fire frame (informational;
+    // the run total is now derived from the GO-relative end frame in closeRun).
     const displayFrame = Math.min(frame, TIMER_START_FRAME);
     const baseline = {
       frame: displayFrame,
@@ -270,25 +300,23 @@ const Recorder = (function () {
 
   // ---- onTick: drive hooks from path-value changes ------------------------
   function onTick(values, frame) {
-    // Hook 0: memory.frame reset (backwards jump > 10 frames).
-    // The game's `frame` counter at 0x80479D60 resets to 0 at BTT match init,
-    // but Hook 1 (menu.minor → INGAME) fires BEFORE that reset. Without this
-    // detection, baseline + match_start anchor at the stale pre-reset frame
-    // (typically 1000+) and the timeline takes ~24 wall-time seconds to
-    // extrapolate to where samples actually land. Mirrors m-target-bkacjios's
-    // save-state detector (source/targets.lua:207-228) but used here to
-    // re-baseline rather than for save-state tracking.
+    // Hook 0: memory.frame reset (backwards jump > 10 frames) at BTT match init.
+    // The game's `frame` counter at 0x80479D60 resets to ~0 at BTT match init,
+    // but the earliest start hooks (menu.minor → INGAME) fire BEFORE that reset
+    // and are deferred by the COUNTDOWN_MAX_FRAME gate in startRun. The reset is
+    // the canonical, stale-free anchor for a fresh run: it's where we actually
+    // (re)start. Drop any run defensively started on a pre-reset frame and start
+    // cleanly here. Without this, baseline + match_start anchor at the stale
+    // pre-reset frame, showing ~2s of sticky last-held inputs before settling.
+    // Mirrors m-target-bkacjios's save-state detector (source/targets.lua:207-228).
     const curFrameVal = values["frame"];
-    if (
-      isRecording() &&
+    const frameReset =
       typeof prevFrameVal === "number" &&
       typeof curFrameVal === "number" &&
-      curFrameVal < prevFrameVal - 10
-    ) {
+      curFrameVal < prevFrameVal - 10;
+    if (frameReset && isInBTTMatch(values) && isBTTStage(values["stage.id"])) {
       current = null;
-      if (isInBTTMatch(values) && isBTTStage(values["stage.id"])) {
-        startRun(values, frame);
-      }
+      startRun(values, frame);
     }
     if (typeof curFrameVal === "number") prevFrameVal = curFrameVal;
 
