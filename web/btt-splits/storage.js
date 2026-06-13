@@ -1,18 +1,14 @@
 "use strict";
 
-// localStorage helpers. PB and gold records are keyed by (profileId,
-// characterId) — that way a wildcard profile (one that applies to every
-// character) still tracks distinct PBs per character. Character-specific
-// profiles get the same uniform key shape; the extra component is just
-// redundant for them.
+// localStorage helpers. PB records are keyed by (profileId, characterId) —
+// that way a wildcard profile (one that applies to every character) still
+// tracks distinct PBs per character. Character-specific profiles get the same
+// uniform key shape; the extra component is just redundant for them.
 //
 // Keys:
 //   btt-splits:pb:<profileId>:<characterKey>      — full-run personal best
 //     { total: <frames>, splits: { [splitId]: <cumulativeFrames> },
 //       completedAt: <iso-string> }
-//
-//   btt-splits:gold:<profileId>:<characterKey>    — best segment per split
-//     { [splitId]: <segmentFrames> }
 //
 //   btt-splits:active-profile:<characterKey>      — last-selected profile id
 //     <profileId>
@@ -59,15 +55,6 @@ function setPB(profileId, characterId, pb) {
 
 function clearPB(profileId, characterId) {
   safeDel(`${NS}:pb:${profileId}:${charKey(characterId)}`);
-  safeDel(`${NS}:gold:${profileId}:${charKey(characterId)}`);
-}
-
-function getGolds(profileId, characterId) {
-  return safeGet(`${NS}:gold:${profileId}:${charKey(characterId)}`) || {};
-}
-
-function setGolds(profileId, characterId, golds) {
-  safeSet(`${NS}:gold:${profileId}:${charKey(characterId)}`, golds);
 }
 
 function getActiveProfileId(characterId) {
@@ -82,8 +69,6 @@ window.Storage_ = {
   getPB,
   setPB,
   clearPB,
-  getGolds,
-  setGolds,
   getActiveProfileId,
   setActiveProfileId,
 };

@@ -211,22 +211,6 @@ function recordResults(snap) {
   if (key === lastRecordedRunKey) return;
   lastRecordedRunKey = key;
 
-  // Always update golds from any completed/partial run.
-  const golds = Storage_.getGolds(activeProfile.id, charId);
-  let prev = 0;
-  for (const split of activeProfile.splits) {
-    const fired = snap.splitsFired[split.id];
-    if (fired == null) {
-      continue;
-    }
-    const segment = fired - prev;
-    if (golds[split.id] == null || segment < golds[split.id]) {
-      golds[split.id] = segment;
-    }
-    prev = fired;
-  }
-  Storage_.setGolds(activeProfile.id, charId, golds);
-
   // Full-run PB only on a complete clear.
   if (snap.outcome !== "complete") return;
   const allFired = activeProfile.splits.every((s) => snap.splitsFired[s.id] != null);
