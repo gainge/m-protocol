@@ -10,10 +10,17 @@
 //
 // Signals (all delivered via Engine.onValueChange):
 //   stage.btargets.remaining  — in [0,10] → we're in BTT, else IDLE
-//   match.playing             — 0→1 transitions ARMED→RUNNING, sets startFrame
+//   match.playing             — 0→1 transitions ARMED→RUNNING (visual GO!)
 //   match.finished            — 0→1 ends the run (outcome from match.result)
-//   match.timer.frame         — live timer
+//   frame                     — global frame counter; the canonical clock
 //   menu.player_one_port      — active port (0-indexed)
+//
+// Timing: the canonical clock is the global `frame` counter (resets to ~0 at
+// stage load), offset by TIMER_START_FRAME so GO! = 0. The pre-GO "Go!" window
+// (during which the player has control and can break targets) is therefore
+// negative, the visual on-screen timer begins at GO!. This matches the
+// convention in ../m-target-bkacjios/source/targets.lua (getTimerFrame) and
+// ../btt-input-history/melee.lua.
 //
 // The engine owns:
 //   - the value cache (snapshot/delta merged externally; engine reads from it)
@@ -31,6 +38,20 @@ const OUTCOME = {
   8: "reset",
 };
 
+// The global `frame` counter reads ~124 frames at GO! (it resets to ~0 at stage
+// load). Subtracting this offset aligns GO! with frame 0; the pre-GO window is
+// negative. See ../m-target-bkacjios/source/targets.lua and
+// ../btt-input-history/melee.lua.
+const TIMER_START_FRAME = -124;
+
+// Target Test menu identifiers (../m-target-bkacjios/source/melee.lua). We're in
+// an actual BTT run only when the major mode is Target Test AND the minor state
+// is INGAME — the character-select screen (minor CSS) and all other menus are
+// excluded. Gating on these instead of a stale stage.btargets read keeps the
+// timer from ticking, and the run from spuriously "finishing", outside a match.
+const MENU_TARGET_TEST = 0x0f; // menu.major
+const MENU_TARGET_TEST_INGAME = 0x01; // menu.minor (CSS is 0x00)
+
 class Engine {
   constructor() {
     this.values = Object.create(null); // path → latest value
@@ -39,8 +60,9 @@ class Engine {
     this.activePort = 1; // 1..4; default until menu.player_one_port arrives
     this.profile = null; // currently selected profile object
     this.profilePaths = new Set(); // union of paths referenced by this.profile's splits
-    this.startFrame = 0;
-    this.currentFrame = 0;
+    this.runId = 0; // bumped on each fresh-run start; identifies a run for dedupe
+    this.currentFrame = 0; // relFrame (global frame + TIMER_START_FRAME); GO! = 0
+    this.targetsArmed = false; // splits fire only once the stage's targets are initialized
     this.splitsFired = Object.create(null); // splitId → cumulativeFrames
     this.lastCharacterId = null;
     this.lastStageId = null;
@@ -60,7 +82,7 @@ class Engine {
     this.values = Object.assign(Object.create(null), values || {});
     this._reevaluatePort();
     this._reevaluateState();
-    if (this.state === "RUNNING") this._evaluateSplits();
+    if (this._isLive()) this._evaluateSplits();
     this._emit();
   }
 
@@ -90,8 +112,10 @@ class Engine {
         p === "match.playing" ||
         p === "match.finished" ||
         p === "match.result" ||
-        p === "match.timer.frame" ||
-        p === "stage.id"
+        p === "frame" ||
+        p === "stage.id" ||
+        p === "menu.major" ||
+        p === "menu.minor"
       )
         stateRelevant = true;
       if (this.profilePaths.has(p)) splitRelevant = true;
@@ -102,21 +126,18 @@ class Engine {
     // Update currentFrame from the new values BEFORE split eval so split
     // times reflect the frame the triggering value arrived on. _reevaluateState
     // also updates currentFrame, but does so after this point.
-    if (stateRelevant) {
-      const tf = this.values["match.timer.frame"];
-      if (typeof tf === "number") this.currentFrame = tf;
-    }
+    if (stateRelevant) this._updateFrame();
 
     // Fire any splits valid under the PRE-transition state. This handles the
     // critical case where btargets→0 and match.finished both land in the same
     // delta: we need T10 to fire before the state transition to FINISHED.
-    if (splitRelevant && this.state === "RUNNING") this._evaluateSplits();
+    if (splitRelevant && this._isLive()) this._evaluateSplits();
 
     if (stateRelevant) this._reevaluateState();
 
     // Also fire after the transition — covers IDLE/ARMED → RUNNING where the
     // delta itself satisfied a split condition. _evaluateSplits is idempotent.
-    if (splitRelevant && this.state === "RUNNING") this._evaluateSplits();
+    if (splitRelevant && this._isLive()) this._evaluateSplits();
 
     this._emit();
   }
@@ -145,13 +166,31 @@ class Engine {
     this.state = "IDLE";
     this.splitsFired = Object.create(null);
     this.outcome = null;
-    this.startFrame = 0;
+    this.targetsArmed = false;
     this._reevaluateState();
-    if (this.state === "RUNNING") this._evaluateSplits();
+    if (this._isLive()) this._evaluateSplits();
     this._emit();
   }
 
   // --- private ---
+
+  // True while the timer is live (in BTT, not yet FINISHED) — i.e. ARMED (the
+  // pre-GO "Go!" window) or RUNNING. Splits may fire in either; the pre-GO ones
+  // record negative cumulative times.
+  _isLive() {
+    return this.state === "RUNNING" || this.state === "ARMED";
+  }
+
+  // Refresh currentFrame (relFrame; GO! = 0) from the global frame counter.
+  // Only advances while the run is live (ARMED/RUNNING): this freezes the timer
+  // at the finishing frame (the global counter keeps ticking after a run ends,
+  // unlike the visual timer) and keeps it at 0 while IDLE. Leaves the prior
+  // value untouched if `frame` isn't a number yet.
+  _updateFrame() {
+    if (!this._isLive()) return;
+    const f = this.values["frame"];
+    if (typeof f === "number") this.currentFrame = f + TIMER_START_FRAME;
+  }
 
   _reevaluatePort() {
     const raw = this.values["menu.player_one_port"];
@@ -175,25 +214,40 @@ class Engine {
     return typeof v === "number" ? v : null;
   }
 
-  _inBTT() {
-    const t = this.values["stage.btargets.remaining"];
-    return typeof t === "number" && t >= 0 && t <= 10;
+  // True only inside an actual BTT run (stage loaded, including the pre-GO
+  // window) — not on the BTT character-select screen or in other menus, where a
+  // stale stage.btargets read can otherwise look in-range. Matches
+  // isInBTTMatch() in ../m-target-bkacjios/source/targets.lua.
+  _inBTTMatch() {
+    return (
+      this.values["menu.major"] === MENU_TARGET_TEST &&
+      this.values["menu.minor"] === MENU_TARGET_TEST_INGAME
+    );
   }
 
   // Derive the FSM state from the current value cache, then apply transition
-  // side effects (capture outcome, capture startFrame, reset fired splits).
+  // side effects (capture outcome, bump runId, reset fired splits).
   //
   // The state is derived, not transition-only: a fresh-run signal naturally
   // pulls us out of FINISHED back to ARMED when the player retries the same
   // stage (btargets jumps back to 10, match.playing/match.finished both
-  // false). This avoids getting stuck in FINISHED across retries.
+  // false). Leaving the match (menu.minor → CSS) drops us to IDLE. This avoids
+  // getting stuck in FINISHED across retries or when returning to the CSS.
   _reevaluateState() {
-    const inBTT = this._inBTT();
+    const inBTT = this._inBTTMatch();
     const playing = !!this.values["match.playing"];
     const finished = !!this.values["match.finished"];
     const targets = this.values["stage.btargets.remaining"];
-    const tf = this.values["match.timer.frame"];
-    if (typeof tf === "number") this.currentFrame = tf;
+    this._updateFrame();
+
+    // Arm split-firing only once this attempt's targets are initialized to their
+    // full count (10) — or the match is already playing (covers attach-mid-run).
+    // A fresh attempt's pre-init / post-reset window reads stage.btargets as a
+    // stale 0, which would otherwise fire the T10 (eq 0) split the instant we go
+    // ARMED. Mirrors btt-input-history's "remaining == 10 starts the run, hits
+    // only count once initialized" model (run_recorder.lua:364-388). Disarmed on
+    // each fresh-run boundary (entering ARMED/IDLE) below.
+    if (inBTT && (targets === 10 || playing)) this.targetsArmed = true;
 
     let desired;
     if (!inBTT) {
@@ -226,28 +280,38 @@ class Engine {
     const prev = this.state;
     this.state = desired;
 
+    // Re-settle the clock under the NEW state: entering ARMED/RUNNING refreshes
+    // currentFrame so a split firing on this same delta sees the live relFrame;
+    // entering FINISHED is a no-op (freezes at the finishing frame); IDLE is
+    // zeroed explicitly below.
+    this._updateFrame();
+
     if (desired === "IDLE") {
       this.outcome = null;
       this.splitsFired = Object.create(null);
-      this.startFrame = 0;
       this.currentFrame = 0;
+      this.targetsArmed = false;
       return;
     }
 
     if (desired === "ARMED") {
-      // Either booting into BTT or recovering from FINISHED for a retry.
+      // Either booting into BTT or recovering from FINISHED for a retry — a
+      // fresh run begins here (the pre-GO "Go!" window is part of the run).
+      // Disarm until this attempt's targets re-initialize to 10, so the stale
+      // pre-init btargets=0 can't fire T10; re-armed at the top next tick.
       this.outcome = null;
       this.splitsFired = Object.create(null);
-      this.startFrame = typeof tf === "number" ? tf : 0;
+      this.runId++;
+      this.targetsArmed = false;
       return;
     }
 
     if (desired === "RUNNING") {
-      // Capture startFrame only on a true ARMED→RUNNING (or IDLE→RUNNING when
-      // attaching mid-run). Don't re-capture if some prior transient bumped
-      // us out of RUNNING and back.
-      if (prev !== "RUNNING") {
-        this.startFrame = typeof tf === "number" ? tf : 0;
+      // Bump runId only on a true IDLE/FINISHED→RUNNING (attaching mid-run,
+      // where we never passed through ARMED). A normal ARMED→RUNNING already
+      // counted this run; don't double-bump or re-bump on RUNNING transients.
+      if (prev !== "RUNNING" && prev !== "ARMED") {
+        this.runId++;
       }
       return;
     }
@@ -272,7 +336,12 @@ class Engine {
   // a runtime problem — we still fire in arrival order).
   _evaluateSplits() {
     if (!this.profile) return;
-    const elapsed = Math.max(0, this.currentFrame - this.startFrame);
+    // Don't fire until this attempt's targets are initialized (see targetsArmed
+    // in _reevaluateState) — guards against the stale pre-init btargets=0.
+    if (!this.targetsArmed) return;
+    // currentFrame is relFrame (GO! = 0); splits fired in the pre-GO window
+    // record negative cumulative times. No clamp.
+    const elapsed = this.currentFrame;
     for (const split of this.profile.splits) {
       if (this.splitsFired[split.id] != null) continue;
       if (Conditions.evaluate(split.condition, this.values, this.activePort)) {
@@ -291,8 +360,8 @@ class Engine {
       characterId: this._characterId(),
       stageId: this._stageId(),
       currentFrame: this.currentFrame,
-      startFrame: this.startFrame,
-      elapsedFrames: Math.max(0, this.currentFrame - this.startFrame),
+      runId: this.runId,
+      elapsedFrames: this.currentFrame,
       splitsFired: { ...this.splitsFired },
       profileId: this.profile ? this.profile.id : null,
     };

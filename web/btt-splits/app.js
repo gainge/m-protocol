@@ -3,8 +3,11 @@
 const WS_ENDPOINT = "ws://127.0.0.1:43501/ws";
 const LOOKUPS_ENDPOINT = "http://127.0.0.1:43501/lookups.json";
 const SUBSCRIBE = [
+  "frame",
   "match.*",
   "stage.*",
+  "menu.major",
+  "menu.minor",
   "menu.player_one_port",
   "player.1.*",
   "player.2.*",
@@ -201,9 +204,10 @@ engine.setOnChange(() => {
 let lastRecordedRunKey = null;
 function recordResults(snap) {
   const charId = snap.characterId;
-  // Use a key so we only record once per finished run. Include the character
-  // so back-to-back same-startFrame runs across characters don't dedupe.
-  const key = activeProfile.id + ":" + charId + ":" + snap.startFrame + ":" + snap.outcome;
+  // Use a key so we only record once per finished run. runId is bumped on each
+  // fresh-run start, so back-to-back runs (which the self-anchored frame clock
+  // would otherwise give identical keys) stay distinct.
+  const key = activeProfile.id + ":" + charId + ":" + snap.runId + ":" + snap.outcome;
   if (key === lastRecordedRunKey) return;
   lastRecordedRunKey = key;
 
