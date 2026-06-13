@@ -9,47 +9,156 @@
   --warn: #ffcc00;
   --bad: #ff4d4f;
   --accent: #4ea1ff;
+
+  /* Overlay panel scale. The reference is a fixed 320px-wide window; we render
+     at 320 * --scale so the proportions match while staying readable on a
+     desktop browser. Bump/drop this to resize the whole panel uniformly.
+     Stepped down on shorter viewports (media queries below) so the full panel —
+     header through footer — fits without being clipped; anything still taller
+     than the window scrolls. */
+  --scale: 1.5;
+  --panel-w: calc(320px * var(--scale));
+  --row-h: calc(36px * var(--scale));
+  --row-fill: calc(32px * var(--scale));
+  --pad: calc(8px * var(--scale));
 }
 
 * {
   box-sizing: border-box;
 }
-html,
-body {
-  height: 100%;
+html {
+  /* Let the document grow past the viewport and scroll normally when the panel
+     is taller than the window. */
+  height: auto;
+  overflow-y: auto;
 }
 body {
   margin: 0;
-  padding: 1rem 1.25rem;
+  padding: 0 0 1.5rem;
+  min-height: 100vh;
   font-family: ui-sans-serif, system-ui, sans-serif;
   background: var(--bg);
   color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
-/* ---- header ---- */
-header {
-  display: flex;
-  align-items: baseline;
-  gap: 1rem;
-  margin-bottom: 1rem;
-  flex-wrap: wrap;
+/*
+ * melee-bold.woff2 is a subsetted build of Melee Bold, covering only the
+ * characters this app can render: printable ASCII (U+0020–007E) plus the
+ * non-ASCII symbols used in UI strings (± · — … → ⟨ ⟩).
+ *
+ * To regenerate after adding new glyphs (e.g. new split labels or UI strings):
+ *   python3 -m venv .venv && source .venv/bin/activate
+ *   pip install fonttools brotli
+ *   pyftsubset assets/fonts/melee-bold.otf \
+ *     --unicodes="U+0020-007E,U+00B1,U+00B7,U+2014,U+2026,U+2192,U+27E8,U+27E9" \
+ *     --layout-features='*' \
+ *     --flavor=woff2 \
+ *     --output-file=assets/fonts/melee-bold.woff2
+ *
+ * The source font (melee-bold.otf) is gitignored; keep it locally as the
+ * subsetting input.
+ */
+@font-face {
+  font-family: "Melee";
+  src: url("assets/fonts/melee-bold.woff2") format("woff2");
+  font-weight: bold;
+  font-display: swap;
 }
-h1 {
-  font-size: 1.05rem;
-  margin: 0;
+
+/* ======================= control strip (dev chrome) ======================= */
+.control-strip {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  padding: 0.4rem 0.7rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  font-size: 0.78rem;
+}
+.control-strip.hidden {
+  display: none;
+}
+.control-strip .brand {
+  font-weight: 700;
   letter-spacing: 0.02em;
 }
-h1 small {
+.control-strip button {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.25rem 0.6rem;
+  font: inherit;
+  cursor: pointer;
+}
+.control-strip button:hover {
+  background: #262b33;
+}
+.control-strip button.danger {
+  color: var(--bad);
+  border-color: #4a1f22;
+}
+.control-strip .ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   color: var(--muted);
-  font-weight: normal;
-  font-size: 0.85rem;
-  margin-left: 0.5rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 0.68rem;
+}
+.control-strip select {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.2rem 0.4rem;
+  font: inherit;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.control-strip select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.control-strip .ctl-info {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.control-strip .note {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.control-strip .counters {
+  display: flex;
+  gap: 0.8rem;
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.72rem;
+}
+.control-strip .counters .v {
+  color: var(--text);
+  font-weight: 600;
+}
+.control-strip .counters .v.flash {
+  color: var(--bad);
+}
+.control-strip .meta {
+  color: var(--muted);
+  font-size: 0.72rem;
 }
 
+/* connection badge */
 #conn {
-  font-size: 0.85rem;
-  padding: 0.15rem 0.7rem;
+  padding: 0.1rem 0.55rem;
   border-radius: 999px;
+  font-size: 0.72rem;
 }
 #conn.s-connecting {
   background: #3a341a;
@@ -64,65 +173,12 @@ h1 small {
   color: var(--bad);
 }
 
-.counters {
-  display: flex;
-  gap: 1.5rem;
-  font-variant-numeric: tabular-nums;
-  font-size: 0.8rem;
-  color: var(--muted);
-  margin-left: auto;
-}
-.counters .v {
-  color: var(--text);
-  font-weight: 600;
-  margin-left: 0.3rem;
-}
-.counters .v.flash {
-  color: var(--bad);
-}
-
-/* ---- context strip ---- */
-.context {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.6rem;
-  margin-bottom: 1rem;
-}
-.context .cell {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 0.55rem 0.8rem;
-}
-.context .label {
-  font-size: 0.7rem;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-}
-.context .value {
-  font-size: 1.05rem;
-  font-weight: 600;
-  margin-top: 0.15rem;
-  font-variant-numeric: tabular-nums;
-}
-.context .value.timer {
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: 1.4rem;
-  letter-spacing: 0.02em;
-}
-.context .value.timer small {
-  font-size: 0.75rem;
-  color: var(--muted);
-  margin-left: 0.4rem;
-  font-weight: normal;
-}
-
+/* state pill */
 .state-pill {
   display: inline-block;
-  padding: 0.05rem 0.6rem;
+  padding: 0.05rem 0.55rem;
   border-radius: 999px;
-  font-size: 0.85rem;
+  font-size: 0.72rem;
   font-weight: 600;
   background: var(--panel-2);
 }
@@ -142,134 +198,209 @@ h1 small {
   color: var(--bad);
 }
 
-/* ---- profile selector ---- */
-.profile-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  margin-bottom: 0.8rem;
-  flex-wrap: wrap;
-}
-.profile-bar label {
-  font-size: 0.75rem;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-}
-.profile-bar select {
-  background: var(--panel);
-  color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 0.3rem 0.5rem;
-  font: inherit;
-}
-.profile-bar select:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* ---- splits table ---- */
-.splits-wrap {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  overflow: hidden;
-}
-table.splits {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-table.splits th,
-table.splits td {
-  padding: 0.45rem 0.8rem;
-  text-align: right;
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: 0.95rem;
-  border-bottom: 1px solid var(--line);
-}
-table.splits th {
+/* show-controls tab (visible only when strip hidden) */
+#strip-show {
+  position: fixed;
+  top: 6px;
+  left: 6px;
+  z-index: 10;
   background: var(--panel-2);
-  font-family: ui-sans-serif, system-ui, sans-serif;
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
   color: var(--muted);
-  font-weight: 600;
-}
-table.splits td.label,
-table.splits th.label {
-  text-align: left;
-}
-table.splits td.idx {
-  color: var(--muted);
-  width: 2.5rem;
-}
-table.splits td.label {
-  white-space: nowrap;
-}
-table.splits tr.fired td.time,
-table.splits tr.fired td.segment {
-  color: var(--text);
-}
-table.splits tr td.time,
-table.splits tr td.segment {
-  color: var(--muted);
-}
-table.splits td.pb {
-  color: var(--muted);
-}
-table.splits td.delta {
-  width: 6rem;
-}
-table.splits td.delta.ahead {
-  color: var(--good);
-}
-table.splits td.delta.behind {
-  color: var(--bad);
-}
-table.splits td.segment.ok {
-  color: var(--good);
-}
-table.splits td.segment.early {
-  color: var(--warn);
-}
-table.splits td.segment.late {
-  color: var(--bad);
-}
-table.splits tr.current td {
-  background: rgba(78, 161, 255, 0.07);
-}
-
-/* ---- footer ---- */
-footer {
-  margin-top: 1rem;
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  align-items: center;
-}
-footer button {
-  background: var(--panel);
-  color: var(--text);
   border: 1px solid var(--line);
   border-radius: 6px;
-  padding: 0.35rem 0.8rem;
+  padding: 0.15rem 0.5rem;
   font: inherit;
   cursor: pointer;
 }
-footer button:hover {
-  background: var(--panel-2);
+
+/* ========================= faithful overlay panel ========================= */
+.panel {
+  position: relative;
+  width: var(--panel-w);
+  margin: calc(12px * var(--scale)) 0;
+  background: #000;
+  font-family: "Melee", ui-sans-serif, system-ui, sans-serif;
+  color: #fff;
+  overflow: hidden;
+  user-select: none;
 }
-footer button.danger {
-  color: var(--bad);
-  border-color: #4a1f22;
+
+/* per-character series watermark (white silhouette, drawn faint over black —
+   mirrors melee.drawSeries at alpha 100/255). */
+.panel .watermark {
+  position: absolute;
+  left: 50%;
+  top: calc(64px * var(--scale));
+  width: var(--panel-w);
+  height: var(--panel-w);
+  transform: translateX(-50%);
+  opacity: 0.14;
+  object-fit: contain;
+  pointer-events: none;
 }
-footer .spacer {
-  flex: 1;
+
+/* ---- header (88px tall in the reference) ---- */
+.panel-header {
+  position: relative;
+  height: calc(88px * var(--scale));
 }
-footer .note {
-  color: var(--muted);
-  font-size: 0.8rem;
+.panel-header .frame,
+.panel-header .timer,
+.panel-header .attempts {
+  position: absolute;
+  text-shadow: 0 1px 0 #000;
+  font-variant-numeric: tabular-nums;
+}
+.panel-header .frame {
+  left: var(--pad);
+  top: calc(4px * var(--scale));
+  font-size: calc(14px * var(--scale));
+}
+.panel-header .timer {
+  left: 0;
+  right: 0;
+  top: calc(2px * var(--scale));
+  text-align: center;
+  font-size: calc(32px * var(--scale));
+}
+.panel-header .attempts {
+  right: calc(40px * var(--scale));
+  top: calc(8px * var(--scale));
+  font-size: calc(14px * var(--scale));
+}
+.panel-header .stock {
+  position: absolute;
+  right: var(--pad);
+  top: calc(8px * var(--scale));
+  width: calc(24px * var(--scale));
+  height: calc(24px * var(--scale));
+  object-fit: contain;
+  image-rendering: auto;
+}
+
+/* ---- split rows (36px row, 32px fill in the reference) ---- */
+.rows {
+  position: relative;
+}
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: calc(22px * var(--scale)) calc(24px * var(--scale)) 1fr auto auto;
+  align-items: center;
+  column-gap: var(--pad);
+  height: var(--row-h);
+  padding: 0 var(--pad);
+  /* the colored fill is 32px tall, leaving a 4px gap — emulate with a 2px
+     top/bottom transparent border carved from the 36px row. */
+  border-top: calc(2px * var(--scale)) solid transparent;
+  border-bottom: calc(2px * var(--scale)) solid transparent;
+  background-clip: padding-box;
+  text-shadow: 0 1px 0 #000;
+  font-size: calc(14px * var(--scale));
+}
+/* stripe colors from targets.lua:350-356 (alpha 150/255 ≈ .59) */
+.row.odd {
+  background-color: rgba(100, 100, 100, 0.59);
+}
+.row.even {
+  background-color: rgba(50, 50, 50, 0.59);
+}
+.row.current {
+  background-color: rgba(0, 100, 0, 0.59);
+}
+
+.row .idx {
+  color: #fff;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.row .reticle {
+  width: calc(20px * var(--scale));
+  height: calc(20px * var(--scale));
+  object-fit: contain;
+}
+/* pending (unfired) targets desaturate to grey — the reference greyscales
+   unmet targets; target.png is a red reticle. */
+.row .reticle.pending {
+  filter: grayscale(1) brightness(0.6);
+}
+.row .label {
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row .delta,
+.row .time {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* the live (un-snapshotted) running time on the active row, dimmed slightly to
+   read as "still ticking" until the split fires and it locks in solid white. */
+.row .time.live {
+  opacity: 0.8;
+}
+.row .delta {
+  min-width: calc(54px * var(--scale));
+}
+.row .time {
+  min-width: calc(60px * var(--scale));
+}
+
+/* delta colors. ±PB sign: ahead green / behind red. Segment-window overrides
+   (where a profile defines frame_offset_min/max), mirroring targets.lua:412-423. */
+.row .delta.ahead {
+  color: rgb(0, 200, 0);
+}
+.row .delta.behind {
+  color: rgb(200, 0, 0);
+}
+.row .delta.ok {
+  color: rgb(0, 200, 0);
+}
+.row .delta.early {
+  color: rgb(255, 255, 0);
+}
+.row .delta.late {
+  color: rgb(200, 0, 0);
+}
+.row .delta.neutral {
+  color: rgb(155, 155, 155);
+}
+
+.rows .empty {
+  padding: 1rem;
+  text-align: center;
+  color: rgb(155, 155, 155);
+  text-shadow: 0 1px 0 #000;
+  font-size: calc(13px * var(--scale));
+}
+
+/* ---- footer ---- */
+.panel-footer {
+  padding: calc(4px * var(--scale)) var(--pad) calc(8px * var(--scale));
+  font-size: calc(14px * var(--scale));
+  text-shadow: 0 1px 0 #000;
+}
+.panel-footer #result,
+.panel-footer #pb {
+  line-height: 1.5;
+}
+
+/* Shrink the whole panel on shorter viewports so header-through-footer fits
+   without clipping. Below the smallest step the page just scrolls. */
+@media (max-height: 920px) {
+  :root {
+    --scale: 1.3;
+  }
+}
+@media (max-height: 800px) {
+  :root {
+    --scale: 1.1;
+  }
+}
+@media (max-height: 700px) {
+  :root {
+    --scale: 0.95;
+  }
 }

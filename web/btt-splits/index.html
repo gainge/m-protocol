@@ -6,69 +6,60 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <header>
-      <h1>
-        BTT splits
-        <small id="meta">disconnected</small>
-      </h1>
-      <div id="conn" class="s-connecting">connecting…</div>
-      <div class="counters">
-        <div>snapshots <span class="v" id="cnt-snapshots">0</span></div>
-        <div>deltas <span class="v" id="cnt-deltas">0</span></div>
-        <div>lagged <span class="v" id="cnt-lagged">0</span></div>
-      </div>
-    </header>
+    <!-- Dev chrome. Slim, and hideable so the overlay panel below can be
+         captured clean for OBS. Element ids are preserved so app.js wiring
+         keeps working. -->
+    <div class="control-strip" id="control-strip">
+      <button id="strip-toggle" title="Hide/show this bar">⟨ hide</button>
+      <span class="brand">BTT splits</span>
+      <span id="conn" class="s-connecting">connecting…</span>
+      <span id="state" class="state-pill s-idle">idle</span>
 
-    <section class="context">
-      <div class="cell">
-        <div class="label">State</div>
-        <div class="value"><span id="state" class="state-pill s-idle">idle</span></div>
-      </div>
-      <div class="cell">
-        <div class="label">Character (port)</div>
-        <div class="value" id="character">—</div>
-      </div>
-      <div class="cell">
-        <div class="label">Stage</div>
-        <div class="value" id="stage">—</div>
-      </div>
-      <div class="cell">
-        <div class="label">Timer</div>
-        <div class="value timer" id="timer">0:00.00<small id="timer-frames">0f</small></div>
-      </div>
-    </section>
-
-    <div class="profile-bar">
-      <label for="profile-select">Profile</label>
-      <select id="profile-select" disabled></select>
+      <label class="ctl">
+        Profile
+        <select id="profile-select" disabled></select>
+      </label>
       <span class="note" id="profile-note"></span>
-    </div>
 
-    <div class="splits-wrap">
-      <table class="splits">
-        <thead>
-          <tr>
-            <th class="idx">#</th>
-            <th class="label">Split</th>
-            <th>Time</th>
-            <th>Segment</th>
-            <th>PB</th>
-            <th>±PB</th>
-          </tr>
-        </thead>
-        <tbody id="splits-body"></tbody>
-      </table>
-    </div>
+      <span class="ctl-info" id="character">—</span>
+      <span class="ctl-info" id="stage">—</span>
 
-    <footer>
       <button id="btn-reset">Reset run</button>
-      <button id="btn-clear-pbs" class="danger">Clear PBs (this profile)</button>
-      <span class="spacer"></span>
-      <span class="note">Custom-split editor: <em>coming soon</em></span>
-    </footer>
+      <button id="btn-clear-pbs" class="danger">Clear PBs</button>
+
+      <span class="counters">
+        <span>snap <span class="v" id="cnt-snapshots">0</span></span>
+        <span>delta <span class="v" id="cnt-deltas">0</span></span>
+        <span>lag <span class="v" id="cnt-lagged">0</span></span>
+      </span>
+      <span class="meta" id="meta">disconnected</span>
+    </div>
+
+    <button id="strip-show" hidden title="Show controls">⟩</button>
+
+    <!-- Faithful overlay panel, modeled on
+         ../m-target-bkacjios/source/targets.lua (drawSplits). -->
+    <div class="panel" id="panel">
+      <img class="watermark" id="watermark" alt="" />
+
+      <div class="panel-header">
+        <span class="frame" id="frame">0</span>
+        <span class="timer" id="timer">0.00</span>
+        <span class="attempts" id="attempts">#0</span>
+        <img class="stock" id="stock" alt="" />
+      </div>
+
+      <div class="rows" id="splits-body"></div>
+
+      <div class="panel-footer">
+        <div id="result">Result: NO RESULT</div>
+        <div id="pb">Personal Best: 0.00</div>
+      </div>
+    </div>
 
     <script src="conditions.js"></script>
     <script src="storage.js"></script>
+    <script src="melee.js"></script>
     <script src="profiles/default.js"></script>
     <script src="profiles.js"></script>
     <script src="engine.js"></script>

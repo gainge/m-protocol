@@ -57,6 +57,20 @@ function clearPB(profileId, characterId) {
   safeDel(`${NS}:pb:${profileId}:${charKey(characterId)}`);
 }
 
+// Attempt counter — total runs started for a (profile, character) pair. Not
+// exposed by the daemon/memory (the reference's "#NNNN" is local bookkeeping),
+// so we persist and increment it ourselves on each run start.
+function getAttempts(profileId, characterId) {
+  const n = safeGet(`${NS}:attempts:${profileId}:${charKey(characterId)}`);
+  return typeof n === "number" ? n : 0;
+}
+
+function bumpAttempts(profileId, characterId) {
+  const n = getAttempts(profileId, characterId) + 1;
+  safeSet(`${NS}:attempts:${profileId}:${charKey(characterId)}`, n);
+  return n;
+}
+
 function getActiveProfileId(characterId) {
   return safeGet(`${NS}:active-profile:${charKey(characterId)}`);
 }
@@ -69,6 +83,8 @@ window.Storage_ = {
   getPB,
   setPB,
   clearPB,
+  getAttempts,
+  bumpAttempts,
   getActiveProfileId,
   setActiveProfileId,
 };

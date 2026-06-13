@@ -51,6 +51,10 @@ async function bootstrap() {
     profiles = [];
   }
   rebuildProfileSelector();
+  // Resolve a default profile up front (the wildcard, for a null character) so
+  // the panel shows its rows immediately — before any daemon traffic arrives,
+  // matching the reference's pre-run state.
+  reconcileProfileForCharacter();
 }
 
 // ---- WS lifecycle ----
@@ -188,14 +192,37 @@ $("btn-clear-pbs").addEventListener("click", () => {
   Storage_.clearPB(activeProfile.id, charId);
 });
 
+// ---- control strip hide/show (keeps the overlay clean for capture) ----
+
+$("strip-toggle").addEventListener("click", () => {
+  $("control-strip").classList.add("hidden");
+  $("strip-show").hidden = false;
+});
+$("strip-show").addEventListener("click", () => {
+  $("control-strip").classList.remove("hidden");
+  $("strip-show").hidden = true;
+});
+
 // ---- engine → renderer ----
 
 // Side-effects (PB recording) still fire on engine change so we capture the
 // exact transition into FINISHED. The DOM render itself is driven by a
 // requestAnimationFrame loop below — that decouples display latency from
 // message arrival timing and keeps the timer visibly smooth at 60Hz.
+let lastAttemptRunId = -1;
 engine.setOnChange(() => {
   const snap = engine.snapshot();
+  // Count a new attempt as a fresh run begins. runId is bumped when we enter
+  // the live ARMED/RUNNING window (or attach mid-run), so it's the natural
+  // once-per-run trigger. The reference's "#NNNN" is exactly this counter.
+  if (
+    snap.runId !== lastAttemptRunId &&
+    (snap.state === "ARMED" || snap.state === "RUNNING") &&
+    activeProfile
+  ) {
+    lastAttemptRunId = snap.runId;
+    Storage_.bumpAttempts(activeProfile.id, snap.characterId);
+  }
   if (snap.state === "FINISHED" && activeProfile) {
     recordResults(snap);
   }
@@ -211,15 +238,22 @@ function recordResults(snap) {
   if (key === lastRecordedRunKey) return;
   lastRecordedRunKey = key;
 
-  // Full-run PB only on a complete clear.
+  // Full-run PB only on a complete clear. `outcome === "complete"` already means
+  // every target was broken (the engine sets it when btargets hits 0), so the
+  // run total (snap.elapsedFrames) is valid regardless of which per-split splits
+  // happened to fire. Don't gate on all splits having fired: a single hit that
+  // breaks two targets at once skips an intermediate btargets count, so that
+  // split's exact-`eq` condition never matches — extremely common in real BTT,
+  // and it must not block recording the PB. The per-split map below stores only
+  // the splits that did fire; the renderer tolerates missing entries.
   if (snap.outcome !== "complete") return;
-  const allFired = activeProfile.splits.every((s) => snap.splitsFired[s.id] != null);
-  if (!allFired) return;
   const total = snap.elapsedFrames;
   const pb = Storage_.getPB(activeProfile.id, charId);
   if (!pb || total < pb.total) {
     const splitsMap = {};
-    for (const s of activeProfile.splits) splitsMap[s.id] = snap.splitsFired[s.id];
+    for (const s of activeProfile.splits) {
+      if (snap.splitsFired[s.id] != null) splitsMap[s.id] = snap.splitsFired[s.id];
+    }
     Storage_.setPB(activeProfile.id, charId, {
       total,
       splits: splitsMap,
@@ -283,10 +317,29 @@ function formatDelta(frames) {
   return sign + formatMeleeTime(Math.abs(frames));
 }
 
+// Run outcome → footer result text, mirroring RESULT_TEXT in
+// ../m-target-bkacjios/source/targets.lua:44-50.
+const RESULT_TEXT = {
+  complete: "COMPLETE",
+  failed: "FAILURE",
+  quit: "QUIT",
+  reset: "RESET",
+  none: "NO RESULT",
+  finished: "FINISHED",
+};
+
+const RETICLE_SRC = "assets/target.png";
+
+// Set an <img> src only when it actually changes — avoids reloading the sprite
+// (and the flicker that causes) on every rAF tick.
+function setImg(el, src) {
+  if (el.getAttribute("src") !== src) el.setAttribute("src", src);
+}
+
 function render() {
   const snap = engine.snapshot();
 
-  // header meta
+  // ---- control strip (dev chrome) ----
   const parts = [];
   parts.push(`game: ${state.meta.game}`);
   parts.push(`map: ${state.meta.mapVersion}`);
@@ -298,24 +351,18 @@ function render() {
   $("cnt-deltas").textContent = state.stats.deltas;
   $("cnt-lagged").textContent = state.stats.lagged;
 
-  // state pill
   const stateEl = $("state");
-  const stateText =
+  stateEl.textContent =
     snap.state === "FINISHED" ? `finished — ${snap.outcome || ""}` : snap.state.toLowerCase();
-  stateEl.textContent = stateText;
   stateEl.className =
     "state-pill s-" +
     snap.state.toLowerCase() +
     (snap.state === "FINISHED" && snap.outcome && snap.outcome !== "complete" ? " fail" : "");
 
-  // context
   $("character").textContent =
-    snap.characterId == null ? "—" : `${characterName(snap.characterId)}  (P${snap.activePort})`;
+    snap.characterId == null ? "—" : `${characterName(snap.characterId)} (P${snap.activePort})`;
   $("stage").textContent = stageName(snap.stageId);
-  $("timer").innerHTML =
-    formatMeleeTime(snap.elapsedFrames) + `<small id="timer-frames">${snap.elapsedFrames}f</small>`;
 
-  // profile selector (state-dependent disable)
   const sel = $("profile-select");
   const running = snap.state === "RUNNING";
   if (sel.disabled !== (running || sel.options.length === 0)) {
@@ -324,29 +371,43 @@ function render() {
   }
   if (activeProfile && sel.value !== activeProfile.id) sel.value = activeProfile.id;
 
-  // splits table
+  // ---- overlay panel header ----
+  $("frame").textContent = snap.elapsedFrames;
+  $("timer").textContent = formatMeleeTime(snap.elapsedFrames);
+
+  const charForArt = snap.characterId == null ? Melee_.WIREFRAME : snap.characterId;
+  setImg($("watermark"), Melee_.seriesSprite(charForArt));
+  setImg($("stock"), Melee_.stockSprite(charForArt, snap.skinId == null ? 0 : snap.skinId));
+
+  const attempts = activeProfile ? Storage_.getAttempts(activeProfile.id, snap.characterId) : 0;
+  $("attempts").textContent = "#" + attempts;
+
+  // ---- splits + footer ----
   renderSplits(snap);
+
+  const resultText =
+    snap.state === "FINISHED" ? RESULT_TEXT[snap.outcome] || "FINISHED" : "NO RESULT";
+  $("result").textContent = "Result: " + resultText;
+
+  const pb = activeProfile ? Storage_.getPB(activeProfile.id, snap.characterId) : null;
+  $("pb").textContent = "Personal Best: " + (pb ? formatMeleeTime(pb.total) : "0.00");
 }
 
 function renderSplits(snap) {
   const body = $("splits-body");
-  body.innerHTML = "";
+
   if (!activeProfile) {
-    const tr = document.createElement("tr");
-    const td = document.createElement("td");
-    td.colSpan = 6;
-    td.style.textAlign = "center";
-    td.style.color = "var(--muted)";
-    td.style.padding = "1rem";
-    td.textContent = profiles.length === 0 ? "No profiles loaded." : "No profile selected.";
-    tr.appendChild(td);
-    body.appendChild(tr);
+    body.innerHTML = "";
+    const div = document.createElement("div");
+    div.className = "empty";
+    div.textContent = profiles.length === 0 ? "No profiles loaded." : "No profile selected.";
+    body.appendChild(div);
     return;
   }
 
   const pb = Storage_.getPB(activeProfile.id, snap.characterId);
 
-  // Determine "current" split (first unfired) for row highlighting.
+  // "current" split = first unfired, highlighted while live.
   let currentIdx = -1;
   for (let i = 0; i < activeProfile.splits.length; i++) {
     if (snap.splitsFired[activeProfile.splits[i].id] == null) {
@@ -354,68 +415,76 @@ function renderSplits(snap) {
       break;
     }
   }
+  const live = snap.state === "RUNNING" || snap.state === "ARMED";
 
+  body.innerHTML = "";
   let prevFired = 0;
-  let prevPB = 0;
   activeProfile.splits.forEach((split, i) => {
-    const tr = document.createElement("tr");
+    const row = document.createElement("div");
     const fired = snap.splitsFired[split.id];
     const hasFired = fired != null;
-    if (hasFired) tr.classList.add("fired");
-    if (i === currentIdx && snap.state === "RUNNING") tr.classList.add("current");
+    const isCurrent = i === currentIdx && live;
+    row.className = "row " + (isCurrent ? "current" : i % 2 === 0 ? "odd" : "even");
 
-    const idxTd = document.createElement("td");
-    idxTd.className = "idx";
-    idxTd.textContent = i + 1;
-    tr.appendChild(idxTd);
+    // index
+    const idx = document.createElement("span");
+    idx.className = "idx";
+    idx.textContent = i + 1;
+    row.appendChild(idx);
 
-    const labelTd = document.createElement("td");
-    labelTd.className = "label";
-    labelTd.textContent = split.description;
-    tr.appendChild(labelTd);
+    // reticle (red once fired, grey while pending)
+    const ret = document.createElement("img");
+    ret.className = "reticle" + (hasFired ? "" : " pending");
+    ret.src = RETICLE_SRC;
+    ret.alt = "";
+    row.appendChild(ret);
 
-    const timeTd = document.createElement("td");
-    timeTd.className = "time";
-    timeTd.textContent = hasFired ? formatMeleeTime(fired) : "—";
-    tr.appendChild(timeTd);
+    // description
+    const label = document.createElement("span");
+    label.className = "label";
+    label.textContent = split.description;
+    row.appendChild(label);
 
-    const segTd = document.createElement("td");
-    segTd.className = "segment";
-    if (hasFired) {
-      const seg = fired - prevFired;
-      segTd.textContent = formatMeleeTime(seg);
+    // The active (current, live) row shows a running timer that "snapshots"
+    // when the split fires — mirrors the reference's getTimerFrame() on the
+    // current row (targets.lua:376-380). `val` is the fired time once recorded,
+    // else the live elapsed time on the active row, else null (future rows).
+    const showLive = !hasFired && isCurrent;
+    const val = hasFired ? fired : showLive ? snap.elapsedFrames : null;
+
+    // delta (±PB; segment-window coloring folded in when defined)
+    const delta = document.createElement("span");
+    delta.className = "delta";
+    const pbFrames = pb && pb.splits ? pb.splits[split.id] : null;
+    if (val != null) {
+      const seg = val - prevFired;
       const lo = split.frame_offset_min,
         hi = split.frame_offset_max;
       if (lo != null && hi != null) {
-        if (seg < lo) segTd.classList.add("early");
-        else if (seg > hi) segTd.classList.add("late");
-        else segTd.classList.add("ok");
+        // Profile defines a target frame window → color by it (early/ok/late),
+        // mirroring the reference. Show the ±PB delta when a PB exists, else
+        // the raw segment time.
+        delta.textContent = pbFrames != null ? formatDelta(val - pbFrames) : formatMeleeTime(seg);
+        delta.classList.add(seg < lo ? "early" : seg > hi ? "late" : "ok");
+      } else if (pbFrames != null) {
+        const d = val - pbFrames;
+        delta.textContent = formatDelta(d);
+        delta.classList.add(d < 0 ? "ahead" : "behind");
+      } else {
+        delta.textContent = "";
+        delta.classList.add("neutral");
       }
-    } else {
-      segTd.textContent = "—";
     }
-    tr.appendChild(segTd);
+    row.appendChild(delta);
 
-    const pbTd = document.createElement("td");
-    pbTd.className = "pb";
-    const pbFrames = pb && pb.splits ? pb.splits[split.id] : null;
-    pbTd.textContent = pbFrames != null ? formatMeleeTime(pbFrames) : "—";
-    tr.appendChild(pbTd);
-
-    const deltaTd = document.createElement("td");
-    deltaTd.className = "delta";
-    if (hasFired && pbFrames != null) {
-      const d = fired - pbFrames;
-      deltaTd.textContent = formatDelta(d);
-      deltaTd.classList.add(d < 0 ? "ahead" : "behind");
-    } else {
-      deltaTd.textContent = "";
-    }
-    tr.appendChild(deltaTd);
+    // cumulative time (live on the active row until the split fires)
+    const time = document.createElement("span");
+    time.className = "time" + (showLive ? " live" : "");
+    time.textContent = val != null ? formatMeleeTime(val) : "";
+    row.appendChild(time);
 
     if (hasFired) prevFired = fired;
-    if (pbFrames != null) prevPB = pbFrames;
-    body.appendChild(tr);
+    body.appendChild(row);
   });
 }
 

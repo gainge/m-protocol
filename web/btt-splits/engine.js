@@ -50,7 +50,18 @@ const TIMER_START_FRAME = -124;
 // excluded. Gating on these instead of a stale stage.btargets read keeps the
 // timer from ticking, and the run from spuriously "finishing", outside a match.
 const MENU_TARGET_TEST = 0x0f; // menu.major
-const MENU_TARGET_TEST_INGAME = 0x01; // menu.minor (CSS is 0x00)
+const MENU_TARGET_TEST_INGAME = 0x01; // menu.minor
+const MENU_TARGET_TEST_CSS = 0x00; // menu.minor (character-select screen)
+
+// CSS card mode for a disabled port (../m-target-bkacjios/source/melee.lua:646,
+// isPortEnabled). On the Target Test CSS the human player's slot is enabled;
+// a slot reading this value holds no live selection.
+const PORT_DISABLED = 0x03;
+
+// Target Test is a single-player mode, so the CSS character/skin selection lives
+// in PORT 1's `select` struct regardless of which port drives the menu — mirrors
+// melee.getPlayer's single-player branch (../m-target-bkacjios/source/melee.lua:546).
+const CSS_PORT = 1;
 
 class Engine {
   constructor() {
@@ -204,9 +215,54 @@ class Engine {
     }
   }
 
+  // True while sitting on the Target Test character-select screen (not in a
+  // match). Here the live selection lives in the `select` struct, not the
+  // in-game player_static (which still holds the previous match's character).
+  _onBTTCharSelect() {
+    return (
+      this.values["menu.major"] === MENU_TARGET_TEST &&
+      this.values["menu.minor"] === MENU_TARGET_TEST_CSS
+    );
+  }
+
+  // External character id for the displayed player, resolved by context — the
+  // same source switch the reference makes (../m-target-bkacjios/source/melee.lua,
+  // getPlayer/getCharacterID). In a BTT match: the active port's in-game
+  // player_static character. On the BTT CSS: PORT 1's live `select` byte, so
+  // picking a character on the CSS updates the panel before the run starts. On
+  // any other menu: null (no character shown), unchanged from before. Both
+  // sources are the same external id space, so profiles and sprites match either
+  // way.
   _characterId() {
-    const v = this.values[`player.${this.activePort}.character`];
-    return typeof v === "number" ? v : null;
+    if (this._onBTTCharSelect()) {
+      // Suppress only an explicitly-disabled slot; a missing card.mode (unknown)
+      // should not hide the selection.
+      const mode = this.values[`player.${CSS_PORT}.card.mode`];
+      if (typeof mode === "number" && mode === PORT_DISABLED) return null;
+      const sel = this.values[`player.${CSS_PORT}.select.character`];
+      return typeof sel === "number" ? sel : null;
+    }
+    if (this._inBTTMatch()) {
+      const v = this.values[`player.${this.activePort}.character`];
+      return typeof v === "number" ? v : null;
+    }
+    return null;
+  }
+
+  // Costume/skin index for the displayed player, resolved by the same context
+  // switch as _characterId so the stock sprite's costume matches. In a BTT
+  // match: the active port's in-game player.N.skin. On the BTT CSS: PORT 1's
+  // select.skin. null when unknown (consumer falls back to skin 0).
+  _skinId() {
+    if (this._onBTTCharSelect()) {
+      const sel = this.values[`player.${CSS_PORT}.select.skin`];
+      return typeof sel === "number" ? sel : null;
+    }
+    if (this._inBTTMatch()) {
+      const v = this.values[`player.${this.activePort}.skin`];
+      return typeof v === "number" ? v : null;
+    }
+    return null;
   }
 
   _stageId() {
@@ -358,6 +414,7 @@ class Engine {
       outcome: this.outcome,
       activePort: this.activePort,
       characterId: this._characterId(),
+      skinId: this._skinId(),
       stageId: this._stageId(),
       currentFrame: this.currentFrame,
       runId: this.runId,

@@ -49,3 +49,11 @@ Thumbs.db
 maps/*.json
 internal/memmap/default.json
 internal/lookups/default.json
+
+# misc
+.playwright-mcp/
+.venv/
+
+# Font source (melee-bold.woff2 is committed as a subsetted build; the full OTF
+# is the subsetting input — keep locally but don't commit the 3.5 MB source).
+web/btt-splits/assets/fonts/melee-bold.otf
