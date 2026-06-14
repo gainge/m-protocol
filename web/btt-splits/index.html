@@ -40,13 +40,27 @@
     <!-- Faithful overlay panel, modeled on
          ../m-target-bkacjios/source/targets.lua (drawSplits). -->
     <div class="panel" id="panel">
-      <img class="watermark" id="watermark" alt="" />
+      <!-- Art is daemon-served (/assets/*); hide on load failure so the panel
+           stays clean for OBS capture while the daemon isn't up yet. -->
+      <img
+        class="watermark"
+        id="watermark"
+        alt=""
+        onerror="this.style.visibility='hidden'"
+        onload="this.style.visibility='visible'"
+      />
 
       <div class="panel-header">
         <span class="frame" id="frame">0</span>
         <span class="timer" id="timer">0.00</span>
         <span class="attempts" id="attempts">#0</span>
-        <img class="stock" id="stock" alt="" />
+        <img
+          class="stock"
+          id="stock"
+          alt=""
+          onerror="this.style.visibility='hidden'"
+          onload="this.style.visibility='visible'"
+        />
       </div>
 
       <div class="rows" id="splits-body"></div>

@@ -50,6 +50,11 @@ maps/*.json
 internal/memmap/default.json
 internal/lookups/default.json
 
+# Generated asset bundle. Canonical art lives in assets/{stocks,series}/ and the
+# index in maps/GALE01-02.assets.yaml; `make gen` generates the manifest and
+# copies the PNG trees here for //go:embed.
+internal/assets/data/
+
 # misc
 .playwright-mcp/
 .venv/

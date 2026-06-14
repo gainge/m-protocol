@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/gainge/m-protocol/internal/assets"
 	"github.com/gainge/m-protocol/internal/engine"
 	"github.com/gainge/m-protocol/internal/lookups"
 	"github.com/gainge/m-protocol/internal/memmap"
@@ -41,6 +42,8 @@ func main() {
 		"path to memory map JSON file (default: embedded)")
 	lookupsPath := flag.String("lookups", "",
 		"path to lookups sidecar JSON file (default: embedded; '-' disables)")
+	assetsPath := flag.String("assets", "",
+		"path to asset bundle dir (manifest.json + stocks/ + series/; default: embedded; '-' disables)")
 	listenAddr := flag.String("listen", "127.0.0.1:43501",
 		"address to bind the WebSocket server")
 	flag.Parse()
@@ -60,6 +63,11 @@ func main() {
 		log.Printf("loaded lookups v%s (%s)", lk.Version, lkSource)
 	}
 
+	as, asSource := loadAssets(*assetsPath)
+	if as != nil {
+		log.Printf("loaded assets v%s (%s)", as.Version(), asSource)
+	}
+
 	rootCtx, stop := signalContext()
 	defer stop()
 
@@ -74,6 +82,9 @@ func main() {
 	server := proto.NewServer(*listenAddr, m.GameID, m.Version, log.Default())
 	if lk != nil {
 		server.SetLookups(lk.Bytes(), lk.Version)
+	}
+	if as != nil {
+		server.SetAssets(as)
 	}
 	go func() {
 		if err := server.ListenAndServe(srvCtx); err != nil {
@@ -148,6 +159,31 @@ func loadLookups(path string) (*lookups.Lookups, string) {
 		return nil, ""
 	}
 	return lk, path
+}
+
+// loadAssets returns the base-art bundle backing /assets/*. Empty path uses
+// the embedded default; "-" disables the endpoints; a path is a bundle dir
+// (manifest.json + stocks/ + series/). On error the daemon logs and continues
+// without art — it is enrichment, not core protocol.
+func loadAssets(path string) (*assets.Assets, string) {
+	if path == "-" {
+		log.Printf("assets disabled by flag (-assets -); /assets/* will return 503")
+		return nil, ""
+	}
+	if path == "" {
+		as, err := assets.LoadDefault()
+		if err != nil {
+			log.Printf("warning: load embedded assets: %v; /assets/* will return 503", err)
+			return nil, ""
+		}
+		return as, "embedded"
+	}
+	as, err := assets.Load(path)
+	if err != nil {
+		log.Printf("warning: load assets %s: %v; /assets/* will return 503", path, err)
+		return nil, ""
+	}
+	return as, path
 }
 
 // processNameOf returns a display string for the attached emulator.

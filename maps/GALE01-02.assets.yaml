@@ -1,0 +1,64 @@
+# Base-asset index for Super Smash Bros. Melee (NTSC v1.2). Maps the
+# character id the daemon broadcasts (player.N.character) to the stock-icon
+# and series-watermark art the daemon serves natively over /assets/*.
+#
+# This is the canonical source for character→sprite resolution. It
+# supersedes the per-consumer table that previously lived in
+# web/btt-splits/melee.js — consumers now address art by raw id and let the
+# daemon resolve the filename and fallback chain.
+#
+# Regenerate the embedded manifest with `make gen` (writes
+# internal/assets/data/manifest.json and copies the PNG trees alongside it
+# for //go:embed).
+#
+# Schema:
+#   - `characters.<id>`: keyed by the stringified external character id.
+#       name:     filename stub — assets/stocks/<name>-<skin>.png, or
+#                 assets/stocks/<name>.png when skinless.
+#       series:   filename stub — assets/series/<series>.png.
+#       skins:    costume index (player.N.skin, 0-based) → filename suffix.
+#       skinless: single sprite, no costume suffix (hands, wireframe).
+#   - `fallback.character`: id substituted for any unknown character id
+#       (the wireframe "unknown character" sentinel).
+#
+# Filenames intentionally carry no human label here; text labels
+# (display names) stay in the lookups sidecar (/lookups.json). This file
+# is purely the art-addressing index.
+
+game: GALE01-02
+version: "2026-06-14"
+
+fallback:
+  character: 33 # wireframe (0x21) — the "unknown character" sentinel
+
+characters:
+  "0":  { name: captain,     series: fzero,          skins: [original, black, red, white, green, blue, teal] }
+  "1":  { name: donkey,      series: donkey_kong,    skins: [original, black, red, blue, green, gold] }
+  "2":  { name: fox,         series: star_fox,       skins: [original, red, blue, green, gold] }
+  "3":  { name: gamewatch,   series: game_and_watch, skins: [original, red, blue, green, white] }
+  "4":  { name: kirby,       series: kirby,          skins: [original, yellow, blue, red, green, white, purple] }
+  "5":  { name: koopa,       series: mario,          skins: [green, red, blue, black, orange] }
+  "6":  { name: link,        series: zelda,          skins: [green, red, blue, black, white, gold] }
+  "7":  { name: luigi,       series: mario,          skins: [green, white, blue, red, purple] }
+  "8":  { name: mario,       series: mario,          skins: [red, yellow, black, blue, green, teal] }
+  "9":  { name: marth,       series: fire_emblem,    skins: [original, red, green, black, white, gold] }
+  "10": { name: mewtwo,      series: pokemon,        skins: [original, red, blue, green, black] }
+  "11": { name: ness,        series: earthbound,     skins: [original, yellow, blue, green, pink] }
+  "12": { name: peach,       series: mario,          skins: [original, daisy, white, blue, green, red] }
+  "13": { name: pikachu,     series: pokemon,        skins: [original, red, blue, green, detective] }
+  "14": { name: ice_climber, series: ice_climbers,   skins: [original, green, orange, red, blue] }
+  "15": { name: purin,       series: pokemon,        skins: [original, red, blue, green, crown, pink] }
+  "16": { name: samus,       series: metroid,        skins: [red, pink, black, green, blue, teal] }
+  "17": { name: yoshi,       series: yoshi,          skins: [green, red, blue, yellow, pink, light_blue, black] }
+  "18": { name: zelda,       series: zelda,          skins: [original, red, blue, green, white, gold] }
+  "19": { name: sheik,       series: zelda,          skins: [original, red, blue, green, white, gold] }
+  "20": { name: falco,       series: star_fox,       skins: [original, red, blue, green, pink] }
+  "21": { name: younglink,   series: zelda,          skins: [green, red, blue, white, black, purple] }
+  "22": { name: mariod,      series: mario,          skins: [white, red, blue, green, black, purple] }
+  "23": { name: roy,         series: fire_emblem,    skins: [original, red, blue, green, yellow, purple] }
+  "24": { name: pichu,       series: pokemon,        skins: [original, red, blue, green, hat] }
+  "25": { name: ganon,       series: zelda,          skins: [original, red, blue, green, purple, gold] }
+  "26": { name: master_hand,  series: smash, skinless: true }
+  "29": { name: giga_bowser,  series: smash, skinless: true }
+  "30": { name: crazy_hand,   series: smash, skinless: true }
+  "33": { name: wireframe,    series: smash, skinless: true }

@@ -25,6 +25,7 @@ type Message struct {
 	Game           string `json:"game,omitempty"`
 	MapVersion     string `json:"mapVersion,omitempty"`
 	LookupsVersion string `json:"lookupsVersion,omitempty"`
+	AssetsVersion  string `json:"assetsVersion,omitempty"`
 
 	// Tick is the daemon's per-poll counter (~60Hz local). It is NOT the
 	// in-game GC frame — for that, subscribe to `match.timer.frame`. This

@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -17,6 +19,10 @@ import (
 // outboundBuffer is the per-client send queue depth. At ~60Hz this
 // gives roughly four seconds of headroom before backpressure kicks in.
 const outboundBuffer = 256
+
+// assetContentType is the media type for served stock/series art. Hardcoded
+// here so proto carries no dependency on the assets package.
+const assetContentType = "image/png"
 
 // Server is a multi-client WebSocket broadcaster. It caches the latest
 // attach state and per-path values so freshly-connected clients receive
@@ -40,6 +46,22 @@ type Server struct {
 	lookupsMu      sync.RWMutex
 	lookupsBytes   []byte
 	lookupsVersion string
+
+	// Base game art served over /assets/*. nil → those endpoints respond
+	// 503. Set once at startup via SetAssets; read-only thereafter, so a
+	// plain field guarded by the same lifecycle as lookups suffices.
+	assetsMu sync.RWMutex
+	assets   AssetServer
+}
+
+// AssetServer resolves character ids to embedded art bytes. It is satisfied
+// by *internal/assets.Assets; declared here as an interface so proto carries
+// no dependency on the assets package.
+type AssetServer interface {
+	Version() string
+	ManifestBytes() []byte
+	Stock(charID, skin int) (data []byte, resolved string, err error)
+	Series(charID int) (data []byte, resolved string, err error)
 }
 
 type serverState struct {
@@ -93,6 +115,27 @@ func (s *Server) snapshotLookupsVersion() string {
 	return s.lookupsVersion
 }
 
+// SetAssets attaches the base-art server backing /assets/*. Pass nil to leave
+// those endpoints disabled (they respond 503). Safe to call before serving.
+func (s *Server) SetAssets(a AssetServer) {
+	s.assetsMu.Lock()
+	s.assets = a
+	s.assetsMu.Unlock()
+}
+
+func (s *Server) snapshotAssets() AssetServer {
+	s.assetsMu.RLock()
+	defer s.assetsMu.RUnlock()
+	return s.assets
+}
+
+func (s *Server) snapshotAssetsVersion() string {
+	if a := s.snapshotAssets(); a != nil {
+		return a.Version()
+	}
+	return ""
+}
+
 // ListenAndServe binds the HTTP listener and blocks until ctx is done
 // or the listener errors. It does not return ErrServerClosed on a
 // graceful shutdown.
@@ -100,6 +143,9 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ws", s.handleWS)
 	mux.HandleFunc("/lookups.json", s.handleLookups)
+	mux.HandleFunc("/assets/manifest.json", s.handleAssetManifest)
+	mux.HandleFunc("/assets/stock/", s.handleAssetStock)
+	mux.HandleFunc("/assets/series/", s.handleAssetSeries)
 
 	srv := &http.Server{
 		Addr:              s.addr,
@@ -261,6 +307,117 @@ func (s *Server) handleLookups(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body)
 }
 
+// handleAssetManifest serves the base-art index. 503 when assets are disabled.
+func (s *Server) handleAssetManifest(w http.ResponseWriter, r *http.Request) {
+	if !assetMethodOK(w, r) {
+		return
+	}
+	a := s.snapshotAssets()
+	if a == nil {
+		http.Error(w, "assets not available", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	if r.Method == http.MethodHead {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	_, _ = w.Write(a.ManifestBytes())
+}
+
+// handleAssetStock serves GET /assets/stock/{character}/{skin}. The daemon
+// resolves the fallback chain (unknown character → wireframe, out-of-range
+// skin → skin 0), so the response is the resolved art with 200; the
+// X-Asset-Resolved header reports which file was actually served. The skin
+// segment is optional and defaults to 0.
+func (s *Server) handleAssetStock(w http.ResponseWriter, r *http.Request) {
+	rest, ok := assetPath(w, r, "/assets/stock/")
+	if !ok {
+		return
+	}
+	a := s.snapshotAssets()
+	if a == nil {
+		http.Error(w, "assets not available", http.StatusServiceUnavailable)
+		return
+	}
+	parts := strings.Split(rest, "/")
+	charID, err := strconv.Atoi(parts[0])
+	if err != nil {
+		http.Error(w, "character id must be an integer", http.StatusBadRequest)
+		return
+	}
+	skin := 0
+	if len(parts) > 1 && parts[1] != "" {
+		if skin, err = strconv.Atoi(parts[1]); err != nil {
+			http.Error(w, "skin must be an integer", http.StatusBadRequest)
+			return
+		}
+	}
+	data, resolved, err := a.Stock(charID, skin)
+	serveAsset(w, r, data, resolved, err)
+}
+
+// handleAssetSeries serves GET /assets/series/{character}.
+func (s *Server) handleAssetSeries(w http.ResponseWriter, r *http.Request) {
+	rest, ok := assetPath(w, r, "/assets/series/")
+	if !ok {
+		return
+	}
+	a := s.snapshotAssets()
+	if a == nil {
+		http.Error(w, "assets not available", http.StatusServiceUnavailable)
+		return
+	}
+	charID, err := strconv.Atoi(strings.Split(rest, "/")[0])
+	if err != nil {
+		http.Error(w, "character id must be an integer", http.StatusBadRequest)
+		return
+	}
+	data, resolved, err := a.Series(charID)
+	serveAsset(w, r, data, resolved, err)
+}
+
+func assetMethodOK(w http.ResponseWriter, r *http.Request) bool {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return false
+	}
+	return true
+}
+
+// assetPath validates the method and returns the path remainder after prefix.
+func assetPath(w http.ResponseWriter, r *http.Request, prefix string) (string, bool) {
+	if !assetMethodOK(w, r) {
+		return "", false
+	}
+	rest := strings.TrimPrefix(r.URL.Path, prefix)
+	if rest == "" {
+		http.Error(w, "character id required", http.StatusBadRequest)
+		return "", false
+	}
+	return rest, true
+}
+
+// serveAsset writes resolved PNG bytes, or 404 when even the fallback art is
+// missing (a build error, not a runtime case). The X-Asset-Resolved header
+// always reports the filename the daemon attempted.
+func serveAsset(w http.ResponseWriter, r *http.Request, data []byte, resolved string, err error) {
+	w.Header().Set("X-Asset-Resolved", resolved)
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	if err != nil {
+		http.Error(w, "asset not found: "+resolved, http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", assetContentType)
+	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	if r.Method == http.MethodHead {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	_, _ = w.Write(data)
+}
+
 func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	addr := r.RemoteAddr
 	origin := r.Header.Get("Origin")
@@ -322,6 +479,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		Game:                 s.game,
 		MapVersion:           s.mapVer,
 		LookupsVersion:       s.snapshotLookupsVersion(),
+		AssetsVersion:        s.snapshotAssetsVersion(),
 		Tick:                 s.state.tick,
 		SubscriptionWarnings: filter.Warnings(),
 	}

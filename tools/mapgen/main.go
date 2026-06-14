@@ -5,10 +5,12 @@
 //
 //	go run ./tools/mapgen -kind=map     -in=maps/GALE01-02.yaml         -out=internal/memmap/default.json
 //	go run ./tools/mapgen -kind=lookups -in=maps/GALE01-02.lookups.yaml -out=internal/lookups/default.json
+//	go run ./tools/mapgen -kind=assets  -in=maps/GALE01-02.assets.yaml  -out=internal/assets/data/manifest.json
 //
-// Schema: see header comments in maps/GALE01-02.yaml and
-// maps/GALE01-02.lookups.yaml. Output JSON matches internal/memmap/memmap.go's
-// rawJSONDoc and internal/lookups/lookups.go's header expectations.
+// Schema: see header comments in maps/GALE01-02.yaml,
+// maps/GALE01-02.lookups.yaml, and maps/GALE01-02.assets.yaml. Output JSON
+// matches internal/memmap/memmap.go's rawJSONDoc, internal/lookups/lookups.go's
+// header expectations, and internal/assets/assets.go's manifest schema.
 package main
 
 import (
@@ -17,18 +19,19 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
 )
 
 func main() {
-	kind := flag.String("kind", "", "map | lookups")
+	kind := flag.String("kind", "", "map | lookups | assets")
 	in := flag.String("in", "", "input YAML path")
 	out := flag.String("out", "", "output JSON path")
 	flag.Parse()
 	if *kind == "" || *in == "" || *out == "" {
-		fmt.Fprintln(os.Stderr, "usage: mapgen -kind=<map|lookups> -in=<src.yaml> -out=<dst.json>")
+		fmt.Fprintln(os.Stderr, "usage: mapgen -kind=<map|lookups|assets> -in=<src.yaml> -out=<dst.json>")
 		os.Exit(2)
 	}
 	data, err := os.ReadFile(*in)
@@ -39,8 +42,10 @@ func main() {
 		b, err = renderMap(data)
 	case "lookups":
 		b, err = renderLookups(data)
+	case "assets":
+		b, err = renderAssets(data)
 	default:
-		err = fmt.Errorf("unknown -kind %q (want map | lookups)", *kind)
+		err = fmt.Errorf("unknown -kind %q (want map | lookups | assets)", *kind)
 	}
 	check(err)
 	check(os.WriteFile(*out, append(b, '\n'), 0o644))
@@ -286,6 +291,72 @@ func renderLookups(data []byte) ([]byte, error) {
 		return nil, fmt.Errorf("parse yaml: %w", err)
 	}
 	return marshalIndent(doc)
+}
+
+// --- assets ---------------------------------------------------------------
+
+// assetChar carries both yaml and json tags so the same struct serves as the
+// canonical-YAML input shape and the served manifest output shape.
+type assetChar struct {
+	Name     string   `json:"name" yaml:"name"`
+	Series   string   `json:"series" yaml:"series"`
+	Skins    []string `json:"skins,omitempty" yaml:"skins,omitempty"`
+	Skinless bool     `json:"skinless,omitempty" yaml:"skinless,omitempty"`
+}
+
+type assetFallback struct {
+	Character int `json:"character" yaml:"character"`
+}
+
+type assetsYAML struct {
+	Game       string                `yaml:"game"`
+	Version    string                `yaml:"version"`
+	Fallback   assetFallback         `yaml:"fallback"`
+	Characters map[string]assetChar  `yaml:"characters"`
+}
+
+// assetsManifest is the document served verbatim at GET /assets/manifest.json
+// and parsed in-process by internal/assets to resolve ids → filenames. The
+// `endpoints` block documents the URL templates so a consumer can build asset
+// URLs from the manifest alone.
+type assetsManifest struct {
+	Game       string               `json:"game"`
+	Version    string               `json:"version"`
+	Fallback   assetFallback        `json:"fallback"`
+	Endpoints  map[string]string    `json:"endpoints"`
+	Characters map[string]assetChar `json:"characters"`
+}
+
+func renderAssets(data []byte) ([]byte, error) {
+	var doc assetsYAML
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return nil, fmt.Errorf("parse yaml: %w", err)
+	}
+	if len(doc.Characters) == 0 {
+		return nil, fmt.Errorf("no characters defined")
+	}
+	if _, ok := doc.Characters[strconv.Itoa(doc.Fallback.Character)]; !ok {
+		return nil, fmt.Errorf("fallback.character %d is not present in characters", doc.Fallback.Character)
+	}
+	for id, c := range doc.Characters {
+		if c.Name == "" || c.Series == "" {
+			return nil, fmt.Errorf("character %q: name and series are required", id)
+		}
+		if !c.Skinless && len(c.Skins) == 0 {
+			return nil, fmt.Errorf("character %q: needs skins[] unless skinless", id)
+		}
+	}
+	out := assetsManifest{
+		Game:     doc.Game,
+		Version:  doc.Version,
+		Fallback: doc.Fallback,
+		Endpoints: map[string]string{
+			"stock":  "/assets/stock/{character}/{skin}",
+			"series": "/assets/series/{character}",
+		},
+		Characters: doc.Characters,
+	}
+	return marshalIndent(out)
 }
 
 // marshalIndent uses json.MarshalIndent with the same 2-space indent the Lua
