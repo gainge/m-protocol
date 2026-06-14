@@ -35,6 +35,11 @@ type Message struct {
 	// hello (client→server)
 	Subscribe []string `json:"subscribe,omitempty"`
 
+	// welcome: per-connection notices about subscribe patterns that
+	// compiled to something unintended (e.g. an unsupported mid-string
+	// wildcard). Omitted when every pattern is well-formed.
+	SubscriptionWarnings []string `json:"subscriptionWarnings,omitempty"`
+
 	// snapshot, delta
 	Values map[string]any `json:"values,omitempty"`
 

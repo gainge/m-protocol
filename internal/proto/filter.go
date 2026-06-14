@@ -21,10 +21,18 @@ type Filter struct {
 	matchAll bool
 	exact    map[string]struct{}
 	prefixes []string // each entry ends with "."
+	warnings []string
 }
 
 // NewFilter compiles the patterns. Unknown / unsupported forms are
 // silently treated as exact matches.
+//
+// A pattern containing a '*' anywhere other than as a trailing ".*"
+// (e.g. "slippi.player.*.name") cannot match — only trailing wildcards
+// are supported — so it is recorded as a warning. There is no runtime
+// state under which such a pattern becomes valid, which makes it safe to
+// flag unconditionally; an exact path that simply hasn't emitted yet
+// (e.g. a pointer-chased path between matches) is NOT flagged.
 func NewFilter(patterns []string) *Filter {
 	f := &Filter{exact: make(map[string]struct{})}
 	if len(patterns) == 0 {
@@ -38,10 +46,23 @@ func NewFilter(patterns []string) *Filter {
 		case strings.HasSuffix(p, ".*"):
 			f.prefixes = append(f.prefixes, p[:len(p)-1]) // keep the trailing dot
 		default:
+			if strings.Contains(p, "*") {
+				f.warnings = append(f.warnings,
+					p+": '*' is only supported as a trailing \".*\" wildcard; treated as an exact path, which will never match")
+			}
 			f.exact[p] = struct{}{}
 		}
 	}
 	return f
+}
+
+// Warnings returns human-readable notices about patterns that compiled to
+// something the client almost certainly did not intend (currently:
+// unsupported mid-string wildcards). Empty when every pattern is
+// well-formed. Surfaced to operators via the server log and to consumers
+// via the welcome frame.
+func (f *Filter) Warnings() []string {
+	return f.warnings
 }
 
 // Match reports whether the given path is covered by the filter.

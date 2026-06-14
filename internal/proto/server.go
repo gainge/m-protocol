@@ -317,12 +317,13 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	s.clients[cc] = struct{}{}
 	welcome := Message{
-		Type:           TypeWelcome,
-		Protocol:       Version,
-		Game:           s.game,
-		MapVersion:     s.mapVer,
-		LookupsVersion: s.snapshotLookupsVersion(),
-		Tick:           s.state.tick,
+		Type:                 TypeWelcome,
+		Protocol:             Version,
+		Game:                 s.game,
+		MapVersion:           s.mapVer,
+		LookupsVersion:       s.snapshotLookupsVersion(),
+		Tick:                 s.state.tick,
+		SubscriptionWarnings: filter.Warnings(),
 	}
 	cc.outbound <- welcome
 	if s.state.attached {
@@ -345,6 +346,9 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 
 	s.logger.Printf("client %s connected (subscribe=%v); %d total client(s)",
 		addr, hello.Subscribe, clientCount)
+	for _, w := range filter.Warnings() {
+		s.logger.Printf("client %s: subscribe warning: %s", addr, w)
+	}
 
 	go s.writeLoop(ctx, cc)
 	s.readLoop(ctx, cc)

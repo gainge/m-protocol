@@ -1,6 +1,9 @@
 package proto
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // TestFilterMatchAll locks the documented contract: a nil/empty
 // subscribe list, "*", or "" all match every path.
@@ -99,6 +102,35 @@ func TestFilterMidStringWildcardIsExact(t *testing.T) {
 	}
 }
 
+// A mid-string wildcard still can't match (see above), but it now
+// produces a warning so the misuse isn't silent.
+func TestFilterWarnsOnMidStringWildcard(t *testing.T) {
+	f := NewFilter([]string{
+		"match.paused",         // exact, fine — no warning
+		"player.1.*",           // trailing wildcard, fine — no warning
+		"*",                    // matchAll, fine — no warning
+		"player.*.percent",     // mid-string '*' — warn
+		"slippi.player.*.name", // mid-string '*' — warn
+	})
+
+	got := f.Warnings()
+	if len(got) != 2 {
+		t.Fatalf("expected 2 warnings for mid-string wildcards, got %d: %v", len(got), got)
+	}
+	for _, w := range got {
+		if !strings.Contains(w, "player.*.percent") && !strings.Contains(w, "slippi.player.*.name") {
+			t.Errorf("warning does not name the offending pattern: %q", w)
+		}
+	}
+}
+
+func TestFilterNoWarningsWhenWellFormed(t *testing.T) {
+	f := NewFilter([]string{"match.paused", "player.1.*", "slippi.player.0.name"})
+	if w := f.Warnings(); len(w) != 0 {
+		t.Errorf("expected no warnings for well-formed patterns, got %v", w)
+	}
+}
+
 func TestFilterApplyMatchAllReturnsDefensiveCopy(t *testing.T) {
 	f := NewFilter(nil) // matchAll
 	in := map[string]any{"a": 1, "b": 2}
@@ -122,10 +154,10 @@ func TestFilterApplySubsetAndEmpty(t *testing.T) {
 	f := NewFilter([]string{"player.1.*", "match.paused"})
 
 	in := map[string]any{
-		"match.paused":      false,
-		"player.1.percent":  0,
-		"player.2.percent":  0,
-		"controller.1.btn":  false,
+		"match.paused":     false,
+		"player.1.percent": 0,
+		"player.2.percent": 0,
+		"controller.1.btn": false,
 	}
 	out := f.Apply(in)
 

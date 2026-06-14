@@ -10,6 +10,11 @@
 // lifecycle frames as events ("welcome", "attach", "detach", "snapshot",
 // "delta", "lagged", "error") and per-path subscriptions via onPath().
 //
+// Malformed subscribe patterns (e.g. an unsupported mid-string wildcard) are
+// reported by the daemon in the welcome frame; the client exposes them on
+// client.subscriptionWarnings and console.warns each so the misuse is visible
+// without any handler wiring.
+//
 // Two value-state distinctions external authors must understand:
 //
 //   undefined — the path has not been observed yet. Either it isn't covered
@@ -83,6 +88,13 @@
       this.process = null; // {name, pid} after attach
       this.stats = { snapshots: 0, deltas: 0, lagged: 0 };
       this.lookups = null;
+
+      // Daemon-reported notices about subscribe patterns that compiled to
+      // something unintended (e.g. an unsupported mid-string wildcard like
+      // "slippi.player.*.name"). Populated from the welcome frame; empty when
+      // every pattern is well-formed. Also auto-logged via console.warn so the
+      // misuse surfaces even if no one wires up an on("welcome") handler.
+      this.subscriptionWarnings = [];
 
       // Path cache. Includes null entries for pointer-invalidated paths.
       this._values = Object.create(null);
@@ -257,6 +269,10 @@
           this.meta.game = msg.game || null;
           this.meta.mapVersion = msg.mapVersion || null;
           this.meta.lookupsVersion = msg.lookupsVersion || null;
+          this.subscriptionWarnings = msg.subscriptionWarnings || [];
+          for (const w of this.subscriptionWarnings) {
+            console.warn("MProtocol subscribe warning:", w);
+          }
           this._emit("welcome", msg);
           return;
 
