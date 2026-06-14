@@ -127,7 +127,7 @@ func buildPointerNode(f memmap.Field, parentPrefix string) *pointerNode {
 	var hi uint32
 	hasField := false
 	for _, sub := range f.Struct {
-		size := sub.Type.Size()
+		size := sub.Size()
 		if sub.Type == memmap.KindPointer {
 			child := buildPointerNode(sub, node.prefix)
 			if child == nil {
@@ -170,7 +170,7 @@ func (e *Engine) Poll() []Change {
 	e.errs = e.errs[:0]
 
 	for _, f := range e.direct {
-		size := f.Type.Size()
+		size := f.Size()
 		if size == 0 {
 			continue
 		}
@@ -245,7 +245,7 @@ func (e *Engine) resolvePointer(node *pointerNode, newPtr uint32, changes *[]Cha
 	}
 
 	for _, p := range node.primitives {
-		size := p.field.Type.Size()
+		size := p.field.Size()
 		rel := p.field.Offset - node.bulkOff
 		if int(rel)+size > len(buf) {
 			continue // defensive — shouldn't happen given bulkLen math

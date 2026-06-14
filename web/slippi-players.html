@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>slippi players — m-protocol</title>
+    <style>
+      :root {
+        --bg: #0c0d10;
+        --panel: #16181d;
+        --line: #2a2f37;
+        --text: #d6d9df;
+        --muted: #7d8694;
+        --accent: #4ea1ff;
+        --good: #4cd964;
+        --warn: #ffcc00;
+        --bad: #ff4d4f;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 1.25rem;
+        font-family: ui-sans-serif, system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+
+      header {
+        display: flex;
+        align-items: baseline;
+        gap: 1rem;
+        margin-bottom: 1.25rem;
+      }
+      h1 {
+        font-size: 1.05rem;
+        margin: 0;
+        letter-spacing: 0.02em;
+      }
+      #conn {
+        font-size: 0.8rem;
+        padding: 0.15rem 0.6rem;
+        border-radius: 999px;
+      }
+      #conn.s-connecting {
+        background: #3a341a;
+        color: var(--warn);
+      }
+      #conn.s-open {
+        background: #143824;
+        color: var(--good);
+      }
+      #conn.s-closed {
+        background: #381414;
+        color: var(--bad);
+      }
+
+      /* Connection-state banner */
+      #slippi-state {
+        font-size: 0.8rem;
+        color: var(--muted);
+        margin-bottom: 1rem;
+      }
+      #slippi-state .state-label {
+        display: inline-block;
+        padding: 0.1rem 0.55rem;
+        border-radius: 999px;
+        font-weight: 600;
+        margin-right: 0.4rem;
+      }
+      .cs-idle {
+        background: #222;
+        color: var(--muted);
+      }
+      .cs-init {
+        background: #3a341a;
+        color: var(--warn);
+      }
+      .cs-matchmaking {
+        background: #1a2a3a;
+        color: var(--accent);
+      }
+      .cs-connecting {
+        background: #3a341a;
+        color: var(--warn);
+      }
+      .cs-connected {
+        background: #143824;
+        color: var(--good);
+      }
+      .cs-error {
+        background: #381414;
+        color: var(--bad);
+      }
+      .cs-offline {
+        background: #1c1c1c;
+        color: #555;
+      }
+
+      /* Player grid */
+      #players {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 0.75rem;
+      }
+
+      .player-card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 0.9rem 1rem;
+        position: relative;
+        min-height: 100px;
+      }
+      .player-card.inactive {
+        opacity: 0.35;
+      }
+
+      /* Role badge — LOCAL / REMOTE / empty */
+      .role-badge {
+        position: absolute;
+        top: 0.75rem;
+        right: 0.9rem;
+        font-size: 0.65rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        padding: 0.1rem 0.5rem;
+        border-radius: 999px;
+      }
+      .role-local {
+        background: #143824;
+        color: var(--good);
+      }
+      .role-remote {
+        background: #1a2a3a;
+        color: var(--accent);
+      }
+
+      .slot-label {
+        font-size: 0.65rem;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        margin-bottom: 0.35rem;
+      }
+      .player-name {
+        font-size: 1.25rem;
+        font-weight: 700;
+        margin-bottom: 0.25rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        /* leave room for the badge */
+        padding-right: 4.5rem;
+      }
+      .player-name.empty {
+        color: var(--muted);
+        font-style: italic;
+        font-weight: 400;
+      }
+      .connect-code {
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 0.9rem;
+        color: var(--accent);
+        letter-spacing: 0.05em;
+      }
+      .connect-code.empty {
+        color: #444;
+      }
+
+      /* "No slippi data" overlay */
+      #no-data {
+        color: var(--muted);
+        font-size: 0.9rem;
+        padding: 2rem 0;
+      }
+
+      /* Raw value debug panel */
+      details {
+        margin-top: 1.5rem;
+      }
+      summary {
+        font-size: 0.75rem;
+        color: var(--muted);
+        cursor: pointer;
+        user-select: none;
+        letter-spacing: 0.05em;
+      }
+      summary:hover {
+        color: var(--text);
+      }
+      #raw-table {
+        margin-top: 0.5rem;
+        width: 100%;
+        border-collapse: collapse;
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 11px;
+      }
+      #raw-table td {
+        padding: 0.15rem 0.5rem;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      #raw-table td:first-child {
+        color: var(--muted);
+        white-space: nowrap;
+        width: 1%;
+        padding-right: 1.5rem;
+      }
+      #raw-table td:last-child {
+        color: var(--text);
+        word-break: break-all;
+      }
+      .rv-null {
+        color: #f66;
+      }
+      .rv-empty {
+        color: #555;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>slippi players</h1>
+      <div id="conn" class="s-connecting">connecting…</div>
+    </header>
+
+    <div id="slippi-state">
+      <span class="state-label cs-offline" id="state-pill">offline</span>
+      <span id="state-text">waiting for daemon</span>
+    </div>
+
+    <div id="no-data" hidden>
+      Slippi pointer not valid — start an online match to see player data.
+    </div>
+    <div id="players"></div>
+
+    <details>
+      <summary>▸ raw slippi.* values</summary>
+      <table id="raw-table">
+        <tbody id="raw-body"></tbody>
+      </table>
+    </details>
+
+    <script src="m-protocol.js"></script>
+    <script>
+      "use strict";
+
+      const CONNECTION_STATES = [
+        { label: "idle", cls: "cs-idle", text: "not in a match" },
+        { label: "initializing", cls: "cs-init", text: "initializing…" },
+        { label: "matchmaking", cls: "cs-matchmaking", text: "searching for opponent…" },
+        { label: "opponent connecting", cls: "cs-connecting", text: "opponent connecting…" },
+        { label: "connected", cls: "cs-connected", text: "online match active" },
+        { label: "error", cls: "cs-error", text: "connection error" },
+      ];
+
+      const client = new MProtocol({ subscribe: ["slippi.*"] });
+
+      function el(id) {
+        return document.getElementById(id);
+      }
+
+      function setStatus(text, cls) {
+        const e = el("conn");
+        e.textContent = text;
+        e.className = cls;
+      }
+
+      // ---- slippi connection state banner ----------------------------------
+
+      function renderState() {
+        const pill = el("state-pill");
+        const text = el("state-text");
+        const raw = client.get("slippi.connection_state");
+
+        if (raw == null) {
+          // pointer not valid (offline / between sessions)
+          pill.className = "state-label cs-offline";
+          pill.textContent = "offline";
+          text.textContent = "no slippi data";
+          return;
+        }
+
+        const cs = CONNECTION_STATES[raw] || { label: `state ${raw}`, cls: "cs-idle", text: "" };
+        pill.className = "state-label " + cs.cls;
+        pill.textContent = cs.label;
+        text.textContent = cs.text;
+      }
+
+      // ---- player cards ----------------------------------------------------
+
+      function renderPlayers() {
+        const localIdx = client.get("slippi.local_player.index"); // 0-based
+        const remoteIdx = client.get("slippi.remote_player.index"); // 0-based
+        const anySlippi =
+          client.has("slippi.connection_state") && client.get("slippi.connection_state") != null;
+
+        el("no-data").hidden = anySlippi;
+        el("players").hidden = !anySlippi;
+
+        if (!anySlippi) return;
+
+        const container = el("players");
+        container.innerHTML = "";
+
+        for (let slot = 1; slot <= 4; slot++) {
+          const name = client.get(`slippi.player.${slot}.name`);
+          const code = client.get(`slippi.player.${slot}.connect_code`);
+
+          // A slot is "active" if it has a non-empty name or connect code.
+          const hasData = (name && name.length > 0) || (code && code.length > 0);
+
+          const card = document.createElement("div");
+          card.className = "player-card" + (hasData ? "" : " inactive");
+
+          // Role badge
+          const zeroIdx = slot - 1;
+          if (zeroIdx === localIdx) {
+            card.innerHTML += `<span class="role-badge role-local">local</span>`;
+          } else if (zeroIdx === remoteIdx) {
+            card.innerHTML += `<span class="role-badge role-remote">remote</span>`;
+          }
+
+          card.innerHTML +=
+            `<div class="slot-label">Player ${slot}</div>` +
+            `<div class="player-name${name ? "" : " empty"}">${name || "—"}</div>` +
+            `<div class="connect-code${code ? "" : " empty"}">${code || "no connect code"}</div>`;
+
+          container.appendChild(card);
+        }
+      }
+
+      // ---- raw value debug panel ------------------------------------------
+
+      // All known slippi paths in display order.
+      const RAW_PATHS = [
+        "slippi.connection_state",
+        "slippi.local_player.ready",
+        "slippi.remote_player.ready",
+        "slippi.local_player.index",
+        "slippi.remote_player.index",
+        "slippi.local_player.rank",
+        "slippi.opponent.rank",
+        "slippi.delay_frames",
+        "slippi.rng_offset",
+        "slippi.chat.user.message_id",
+        "slippi.chat.opponent.message_id",
+        "slippi.chat.player_index",
+        "slippi.local_player.name",
+        "slippi.player.1.name",
+        "slippi.player.2.name",
+        "slippi.player.3.name",
+        "slippi.player.4.name",
+        "slippi.opponent.name",
+        "slippi.player.1.connect_code",
+        "slippi.player.2.connect_code",
+        "slippi.player.3.connect_code",
+        "slippi.player.4.connect_code",
+        "slippi.player.1.uid",
+        "slippi.player.2.uid",
+        "slippi.player.3.uid",
+        "slippi.player.4.uid",
+        "slippi.match.id",
+        "slippi.match.alt_stage_mode",
+      ];
+
+      function renderRaw() {
+        const tbody = el("raw-body");
+        tbody.innerHTML = "";
+        for (const path of RAW_PATHS) {
+          const val = client.get(path);
+          const observed = client.has(path);
+          const tr = document.createElement("tr");
+          let valHtml;
+          if (!observed) {
+            valHtml = `<span class="rv-empty">—</span>`;
+          } else if (val === null) {
+            valHtml = `<span class="rv-null">null</span>`;
+          } else if (val === "") {
+            valHtml = `<span class="rv-empty">""</span>`;
+          } else {
+            valHtml = JSON.stringify(val);
+          }
+          tr.innerHTML = `<td>${path.replace("slippi.", "")}</td><td>${valHtml}</td>`;
+          tbody.appendChild(tr);
+        }
+      }
+
+      function renderAll() {
+        renderState();
+        renderPlayers();
+        renderRaw();
+      }
+
+      // ---- wire events -----------------------------------------------------
+
+      client.on("welcome", () => {
+        setStatus("open", "s-open");
+        renderAll();
+      });
+      client.on("attach", () => renderAll());
+      client.on("detach", () => renderAll());
+      client.on("snapshot", () => renderAll());
+      client.on("delta", () => renderAll());
+      client.on("error", (e) => {
+        setStatus(`closed (${e.code})`, "s-closed");
+        renderAll();
+      });
+
+      renderAll();
+      client.connect();
+    </script>
+  </body>
+</html>

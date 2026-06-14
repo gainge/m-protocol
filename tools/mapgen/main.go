@@ -75,6 +75,7 @@ type templateEntry struct {
 	Type     string          `yaml:"type"`
 	Name     string          `yaml:"name"`
 	Debug    *bool           `yaml:"debug,omitempty"`
+	Length   *int            `yaml:"length,omitempty"`
 	Template string          `yaml:"template,omitempty"`
 	Struct   []templateEntry `yaml:"struct,omitempty"`
 }
@@ -84,6 +85,7 @@ type topField struct {
 	Type     string          `yaml:"type"`
 	Name     string          `yaml:"name"`
 	Debug    *bool           `yaml:"debug,omitempty"`
+	Length   *int            `yaml:"length,omitempty"`
 	Template string          `yaml:"template,omitempty"`
 	Struct   []templateEntry `yaml:"struct,omitempty"`
 }
@@ -114,6 +116,7 @@ type fieldJSON struct {
 	Type    string      `json:"type"`
 	Name    string      `json:"name,omitempty"`
 	Debug   *bool       `json:"debug,omitempty"`
+	Length  *int        `json:"length,omitempty"`
 	Struct  []fieldJSON `json:"struct,omitempty"`
 }
 
@@ -204,6 +207,7 @@ func convertTopField(f topField, templates map[string][]templateEntry) (fieldJSO
 		Type:    f.Type,
 		Name:    f.Name,
 		Debug:   f.Debug,
+		Length:  f.Length,
 	}
 	if f.Type == "pointer" {
 		sub, err := resolvePointerBody(f.Template, f.Struct, templates)
@@ -237,6 +241,7 @@ func convertTemplateEntries(entries []templateEntry, templates map[string][]temp
 			Type:   e.Type,
 			Name:   e.Name,
 			Debug:  e.Debug,
+			Length: e.Length,
 		}
 		if e.Type == "pointer" {
 			sub, err := resolvePointerBody(e.Template, e.Struct, templates)

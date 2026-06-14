@@ -4,6 +4,7 @@
 package memmap
 
 import (
+	"bytes"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -28,6 +29,7 @@ const (
 	KindS32
 	KindFloat32
 	KindPointer
+	KindString
 )
 
 // Size returns the byte length of a primitive Kind. 0 for Pointer and Unknown.
@@ -63,6 +65,8 @@ func (k Kind) String() string {
 		return "float"
 	case KindPointer:
 		return "pointer"
+	case KindString:
+		return "string"
 	}
 	return "unknown"
 }
@@ -88,6 +92,8 @@ func parseKind(s string) (Kind, error) {
 		return KindFloat32, nil
 	case "pointer":
 		return KindPointer, nil
+	case "string":
+		return KindString, nil
 	}
 	return KindUnknown, fmt.Errorf("unknown type %q", s)
 }
@@ -103,7 +109,17 @@ type Field struct {
 	Type    Kind
 	Name    string  // dotted path, e.g. "player.1.position_x"
 	Debug   bool
+	Length  uint32  // byte length for KindString; 0 for all other kinds
 	Struct  []Field // populated when Type == KindPointer
+}
+
+// Size returns the number of bytes to read for this field. Use this instead
+// of f.Type.Size() whenever the field may be KindString.
+func (f Field) Size() int {
+	if f.Type == KindString {
+		return int(f.Length)
+	}
+	return f.Type.Size()
 }
 
 // Map is a parsed memory map document.
@@ -123,6 +139,7 @@ type rawJSONField struct {
 	Type    string         `json:"type"`
 	Name    string         `json:"name,omitempty"`
 	Debug   *bool          `json:"debug,omitempty"`
+	Length  *int           `json:"length,omitempty"`
 	Struct  []rawJSONField `json:"struct,omitempty"`
 }
 
@@ -182,6 +199,9 @@ func convertField(rf rawJSONField, topLevel bool) (Field, error) {
 	f := Field{Type: kind, Name: rf.Name}
 	if rf.Debug != nil {
 		f.Debug = *rf.Debug
+	}
+	if rf.Length != nil {
+		f.Length = uint32(*rf.Length)
 	}
 
 	if topLevel {
@@ -258,6 +278,12 @@ func (k Kind) Decode(buf []byte) (any, error) {
 		return int32(binary.BigEndian.Uint32(buf)), nil
 	case KindFloat32:
 		return math.Float32frombits(binary.BigEndian.Uint32(buf)), nil
+	case KindString:
+		n := bytes.IndexByte(buf, 0)
+		if n < 0 {
+			n = len(buf)
+		}
+		return string(buf[:n]), nil
 	}
 	return nil, fmt.Errorf("decode %s: unsupported", k)
 }
