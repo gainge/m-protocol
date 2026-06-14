@@ -210,7 +210,7 @@
       </div>
 
       <div class="panel" style="grid-column: 1; grid-row: 2">
-        <h2>Players (P1 / P2)</h2>
+        <h2>Players</h2>
         <canvas id="stage" width="800" height="450"></canvas>
         <div id="player-list" style="margin-top: 0.6rem"></div>
       </div>
@@ -239,14 +239,28 @@
       // Per-port reference colors (loosely BTT/Melee-like).
       const PORT_COLORS = ["#ff5c5c", "#4ea1ff", "#ffd23a", "#4cd964"];
 
-      // Canvas-coordinate fallback used until the daemon delivers live blast
-      // zones via stage.blast.*. These match the rough envelope of most stages
-      // and let the canvas render something sane on the menu / between matches.
+      // Viewport fallback used to frame the canvas on the menu / between matches,
+      // before the daemon delivers live blast zones via stage.blast.*. Once a
+      // match is live the real per-stage bounds take over (see blastBounds).
       const FALLBACK_BLAST = { left: -250, right: 250, top: 220, bottom: -180 };
 
       const client = new MProtocol({
-        subscribe: ["match.*", "player.1.*", "player.2.*", "stage.*"],
+        subscribe: ["match.*", "player.*", "stage.*"],
       });
+
+      // Up to four ports. A slot is active when player.N.state is non-zero
+      // (player_static.state: "0 when the slot is empty/inactive"). state is a
+      // direct field, so it never emits null — empty ports simply read 0. This
+      // makes the view port-agnostic: whichever ports are occupied get rendered.
+      const MAX_PORTS = 4;
+
+      function activePorts() {
+        const ports = [];
+        for (let port = 1; port <= MAX_PORTS; port++) {
+          if (client.get(`player.${port}.state`)) ports.push(port);
+        }
+        return ports;
+      }
 
       // ---- status pill + meta line --------------------------------------
 
@@ -319,24 +333,44 @@
 
       // ---- player list + stage canvas -----------------------------------
 
-      function blastBounds() {
-        // Use live stage.blast.* values when available; fall back otherwise.
-        // Any individual bound can be null (pointer invalid on menu) — only
-        // use the live set when all four are usable numbers.
-        const l = client.get("stage.blast.left");
-        const r = client.get("stage.blast.right");
-        const t = client.get("stage.blast.top");
-        const b = client.get("stage.blast.bottom");
+      // Read a `stage.<group>.{left,right,top,bottom}` quad from the live cache.
+      // Each bound can be null when its pointer is invalid (menu / between
+      // matches), so only return a quad when all four are usable numbers.
+      function stageBounds(group) {
+        const l = client.get(`stage.${group}.left`);
+        const r = client.get(`stage.${group}.right`);
+        const t = client.get(`stage.${group}.top`);
+        const b = client.get(`stage.${group}.bottom`);
         if ([l, r, t, b].every((v) => typeof v === "number" && isFinite(v))) {
           return { left: l, right: r, top: t, bottom: b };
         }
-        return FALLBACK_BLAST;
+        return null;
+      }
+
+      // Blast zones frame the viewport; fall back to a generic envelope so the
+      // canvas renders something sane before a match is live.
+      function blastBounds() {
+        return stageBounds("blast") || FALLBACK_BLAST;
+      }
+
+      // Camera/play-area bounds — drawn as an inner overlay. Null when inactive.
+      function cameraBounds() {
+        return stageBounds("camera");
       }
 
       function renderPlayers() {
         const list = $("player-list");
         list.innerHTML = "";
-        for (let port = 1; port <= 2; port++) {
+        const ports = activePorts();
+        if (ports.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "player-meta";
+          empty.textContent = client.attached ? "no active players" : "—";
+          list.appendChild(empty);
+          drawStage();
+          return;
+        }
+        for (const port of ports) {
           const charId = client.get(`player.${port}.character`);
           const x = client.get(`player.${port}.position_x`);
           const y = client.get(`player.${port}.position_y`);
@@ -372,6 +406,9 @@
         drawStage();
       }
 
+      // The schema exposes bounds only — no platform/ground geometry — so the
+      // stage is rendered as its blast (KO) and camera (play-area) rectangles
+      // plus live player positions, not its actual platform layout.
       function drawStage() {
         const canvas = $("stage");
         const ctx = canvas.getContext("2d");
@@ -380,13 +417,42 @@
         ctx.fillStyle = "#1d2127";
         ctx.fillRect(0, 0, w, h);
 
-        const bounds = blastBounds();
-        const xSpan = bounds.right - bounds.left;
-        const ySpan = bounds.top - bounds.bottom; // game Y axis: up = positive
+        // Blast zones frame the viewport. Uniform scale (min of both axes) keeps
+        // stage proportions accurate; the leftover space is letterboxed by
+        // centering the scaled world. PAD leaves a margin so the blast rectangle
+        // isn't flush to the canvas edge.
+        const PAD = 0.92;
+        const view = blastBounds();
+        const xSpan = view.right - view.left;
+        const ySpan = view.top - view.bottom; // game Y axis: up = positive
+        const scale = Math.min(w / xSpan, h / ySpan) * PAD;
+        const cx = (view.left + view.right) / 2;
+        const cy = (view.top + view.bottom) / 2;
+        const toPx = (gx, gy) => [
+          w / 2 + (gx - cx) * scale,
+          h / 2 - (gy - cy) * scale, // flip: game up = +Y, canvas down = +Y
+        ];
+
+        // Outline a world-space rectangle given its bound quad.
+        const strokeBounds = (b, color, width, dash) => {
+          const [x0, y0] = toPx(b.left, b.top);
+          const [x1, y1] = toPx(b.right, b.bottom);
+          ctx.strokeStyle = color;
+          ctx.lineWidth = width;
+          ctx.setLineDash(dash || []);
+          ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+          ctx.setLineDash([]);
+        };
+
+        // Blast-zone rectangle (KO boundary) — near the canvas edge.
+        strokeBounds(view, "#ff4d4f", 1.5);
+
+        // Camera / play-area rectangle — inner overlay, skipped when inactive.
+        const cam = cameraBounds();
+        if (cam) strokeBounds(cam, "#4ea1ff", 1, [5, 4]);
 
         // Origin crosshairs.
-        const ox = ((0 - bounds.left) / xSpan) * w;
-        const oy = ((bounds.top - 0) / ySpan) * h;
+        const [ox, oy] = toPx(0, 0);
         ctx.strokeStyle = "#2a2f37";
         ctx.lineWidth = 1;
         ctx.beginPath();
@@ -396,12 +462,7 @@
         ctx.lineTo(w, oy);
         ctx.stroke();
 
-        const toPx = (gx, gy) => [
-          ((gx - bounds.left) / xSpan) * w,
-          ((bounds.top - gy) / ySpan) * h,
-        ];
-
-        for (let port = 1; port <= 2; port++) {
+        for (const port of activePorts()) {
           const x = client.get(`player.${port}.position_x`);
           const y = client.get(`player.${port}.position_y`);
           if (typeof x !== "number" || typeof y !== "number") continue;
@@ -416,6 +477,29 @@
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillText(`P${port}`, px, py);
+        }
+
+        drawStageLabels(ctx, w, h, view, cam);
+      }
+
+      // Stage-name caption (top-left) and a live bounds readout (bottom-left) so
+      // the per-stage dynamism is visible without reading the side panel.
+      function drawStageLabels(ctx, w, h, blast, cam) {
+        ctx.font = "12px ui-monospace, Consolas, monospace";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.fillStyle = "#d6d9df";
+        ctx.fillText(stageName(client.get("stage.id")), 8, 8);
+
+        const fmt = (b) =>
+          `L ${b.left.toFixed(0)}  R ${b.right.toFixed(0)}  ` +
+          `T ${b.top.toFixed(0)}  B ${b.bottom.toFixed(0)}`;
+        ctx.textBaseline = "bottom";
+        ctx.fillStyle = "#ff4d4f";
+        ctx.fillText(`blast  ${fmt(blast)}`, 8, h - 8);
+        if (cam) {
+          ctx.fillStyle = "#4ea1ff";
+          ctx.fillText(`camera ${fmt(cam)}`, 8, h - 24);
         }
       }
 
