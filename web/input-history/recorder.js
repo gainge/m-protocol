@@ -122,7 +122,6 @@ const Recorder = (function () {
 
   // ---- module state -------------------------------------------------------
   let port = 1;
-  let fidelity = "debounced";
   let current = null; // active Run or null
   let prevValues = {}; // last-tick snapshot for change detection
   let prevFrameVal = null; // tracks raw `frame` to detect BTT-init reset
@@ -138,9 +137,6 @@ const Recorder = (function () {
   }
   function setPort(n) {
     port = n;
-  }
-  function setFidelity(f) {
-    fidelity = f;
   }
   function isRecording() {
     return current !== null && !current.closed;
@@ -194,7 +190,6 @@ const Recorder = (function () {
     return {
       schemaVersion: SCHEMA_VERSION,
       appVersion: APP_VERSION,
-      fidelity: run.metadata.fidelity || fidelity,
       createdAt: run.startedAt.toISOString(),
       metadata: {
         stageId: run.metadata.stageId,
@@ -266,7 +261,6 @@ const Recorder = (function () {
       gameId: AppState && AppState.meta ? AppState.meta.game : null,
       gameVersion: AppState && AppState.meta ? AppState.meta.mapVersion : null,
       startFrame: frame,
-      fidelity,
       baseline,
     };
 
@@ -413,7 +407,6 @@ const Recorder = (function () {
     isRecording,
     appendSample,
     setPort,
-    setFidelity,
     setCallbacks,
     // exported for app.js's UI labels
     stageName,

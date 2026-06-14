@@ -2,15 +2,13 @@
 
 const $ = (id) => document.getElementById(id);
 
-// Per-tick subscribe set. Port-prefixed paths are parameterized at connect time.
-function buildSubscribe(port) {
-  return [
-    `controller.${port}.buttons.pressed`,
-    `controller.${port}.joystick.x`,
-    `controller.${port}.joystick.y`,
-    `controller.${port}.analog.l`,
-    `controller.${port}.analog.r`,
-
+// The active port is auto-detected from menu.player_one_port and can change
+// mid-session, so we subscribe to all four ports' input paths up front (rather
+// than re-subscribing on every port switch) and route reads to the detected
+// port in Capture/Recorder. Mirrors web/btt-splits, which subscribes to all
+// ports and resolves the controlling port from menu.player_one_port.
+function buildSubscribe() {
+  const paths = [
     "match.paused",
     "match.playing",
     "match.finished",
@@ -19,15 +17,25 @@ function buildSubscribe(port) {
     "stage.btargets.remaining",
     "menu.major",
     "menu.minor",
-
-    `player.${port}.movement`,
-    `player.${port}.select.character`,
-    `player.${port}.character`,
-    `player.${port}.entity.action_state`,
+    "menu.player_one_port",
 
     "frame",
     "match.timer.frame",
   ];
+  for (let p = 1; p <= 4; p++) {
+    paths.push(
+      `controller.${p}.buttons.pressed`,
+      `controller.${p}.joystick.x`,
+      `controller.${p}.joystick.y`,
+      `controller.${p}.analog.l`,
+      `controller.${p}.analog.r`,
+      `player.${p}.movement`,
+      `player.${p}.select.character`,
+      `player.${p}.character`,
+      `player.${p}.entity.action_state`
+    );
+  }
+  return paths;
 }
 
 const AppState = {
@@ -55,7 +63,6 @@ const AppState = {
 
   // Live config snapshot (mirrored from CONFIG, watchable by other modules)
   port: CONFIG.port,
-  fidelity: CONFIG.fidelity,
 
   stats: { snapshots: 0, deltas: 0, lagged: 0, runs: 0 },
 };
@@ -74,7 +81,7 @@ function connect() {
       JSON.stringify({
         type: "hello",
         protocol: "1",
-        subscribe: buildSubscribe(AppState.port),
+        subscribe: buildSubscribe(),
       })
     );
   });
@@ -132,6 +139,7 @@ function handle(msg) {
       AppState.stats.snapshots++;
       AppState.values = {};
       mergeValues(msg.values || {});
+      reevaluatePort();
       Recorder.reset();
       Capture.reset();
       prevPaused = AppState.values["match.paused"] === true;
@@ -140,6 +148,7 @@ function handle(msg) {
     case "delta":
       AppState.stats.deltas++;
       mergeValues(msg.values || {});
+      reevaluatePort();
       const f = currentRelativeFrame();
       if (f !== null) {
         handlePauseTransition(f);
@@ -153,6 +162,24 @@ function handle(msg) {
       flashLagged();
       break;
   }
+}
+
+// Auto-detect the controlling port from menu.player_one_port (0-indexed) and
+// retarget the input-reading modules when it changes. Single-player Melee modes
+// (the BTT use case this app targets) let the human sit on any port; this keeps
+// the display following them without manual selection. Mirrors
+// web/btt-splits/engine.js _reevaluatePort. Resetting Capture/Recorder on a
+// switch drops any partial per-port state captured against the old port.
+function reevaluatePort() {
+  const raw = AppState.values["menu.player_one_port"];
+  if (typeof raw !== "number") return;
+  const port = raw + 1;
+  if (port < 1 || port > 4 || port === AppState.port) return;
+  AppState.port = port;
+  CONFIG.port = port;
+  Capture.setPort(port);
+  Recorder.setPort(port);
+  Recorder.reset();
 }
 
 function mergeValues(values) {
@@ -429,6 +456,7 @@ function renderTopbar() {
   const charId =
     AppState.values[charPath] != null ? AppState.values[charPath] : AppState.values[cardPath];
   $("character").textContent = Lookups.characterName(charId);
+  $("port").textContent = AppState.attached ? "P" + AppState.port : "—";
 
   $("cntSnapshots").textContent = AppState.stats.snapshots;
   $("cntDeltas").textContent = AppState.stats.deltas;
@@ -441,36 +469,6 @@ function renderTopbar() {
 }
 
 // ---- UI bindings ----------------------------------------------------------
-
-$("portSelect").value = String(CONFIG.port);
-$("fidelitySelect").value = CONFIG.fidelity;
-
-$("portSelect").addEventListener("change", (e) => {
-  const n = parseInt(e.target.value, 10);
-  if (!(n >= 1 && n <= 4)) return;
-  AppState.port = n;
-  CONFIG.port = n;
-  Capture.setPort(n);
-  Recorder.setPort(n);
-  Recorder.reset();
-  savePort(n);
-  // Re-subscribe by closing the socket and letting auto-reconnect re-issue hello.
-  if (ws) {
-    try {
-      ws.close();
-    } catch (_) {}
-  }
-});
-
-$("fidelitySelect").addEventListener("change", (e) => {
-  const f = e.target.value;
-  if (f !== "frame_perfect" && f !== "debounced") return;
-  AppState.fidelity = f;
-  CONFIG.fidelity = f;
-  Capture.setFidelity(f);
-  Recorder.setFidelity(f);
-  saveFidelity(f);
-});
 
 $("liveBtn").addEventListener("click", returnToLive);
 $("refreshBtn").addEventListener("click", refreshSidebar);
@@ -496,9 +494,7 @@ function renderLoop() {
 (async function boot() {
   await Lookups.load();
   Capture.setPort(AppState.port);
-  Capture.setFidelity(AppState.fidelity);
   Recorder.setPort(AppState.port);
-  Recorder.setFidelity(AppState.fidelity);
   wireRecorder();
 
   Timeline.init(document.getElementById("timeline"));

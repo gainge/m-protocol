@@ -7,16 +7,9 @@
 // AppState.values; if any field changed since the previous tick, emits a
 // delta-encoded sample to the Recorder. C-stick is intentionally omitted —
 // in vanilla BTT it only moves the camera.
-//
-// Fidelity modes:
-//   "frame_perfect" — emit when any field's raw value changes (high volume).
-//   "debounced"     — emit on button-bit change, action-state change, stick
-//                     crossing a deadzone boundary, or trigger crossing
-//                     analogDeadzone. Sample carries the raw float value.
 
 const Capture = (function () {
   let port = 1;
-  let fidelity = "debounced";
   let lastState = null;
 
   function readState(values, p) {
@@ -42,21 +35,9 @@ const Capture = (function () {
     };
   }
 
-  function stickRegion(v, dz) {
-    if (v > dz) return 1;
-    if (v < -dz) return -1;
-    return 0;
-  }
-  function triggerRegion(v, dz) {
-    return v > dz ? 1 : 0;
-  }
-
   function setPort(n) {
     port = n;
     lastState = null;
-  }
-  function setFidelity(m) {
-    if (m === "frame_perfect" || m === "debounced") fidelity = m;
   }
   function reset() {
     lastState = null;
@@ -100,19 +81,10 @@ const Capture = (function () {
     // doesn't carry a junk action_state. The display already handles null.
     if (cur.a != null && cur.a !== lastState.a) set("a", cur.a);
 
-    if (fidelity === "debounced") {
-      const sd = CONFIG.stickDeadzone;
-      const td = CONFIG.analogDeadzone;
-      if (stickRegion(cur.jx, sd) !== stickRegion(lastState.jx, sd)) set("jx", cur.jx);
-      if (stickRegion(cur.jy, sd) !== stickRegion(lastState.jy, sd)) set("jy", cur.jy);
-      if (triggerRegion(cur.l, td) !== triggerRegion(lastState.l, td)) set("l", cur.l);
-      if (triggerRegion(cur.r, td) !== triggerRegion(lastState.r, td)) set("r", cur.r);
-    } else {
-      if (cur.jx !== lastState.jx) set("jx", cur.jx);
-      if (cur.jy !== lastState.jy) set("jy", cur.jy);
-      if (cur.l !== lastState.l) set("l", cur.l);
-      if (cur.r !== lastState.r) set("r", cur.r);
-    }
+    if (cur.jx !== lastState.jx) set("jx", cur.jx);
+    if (cur.jy !== lastState.jy) set("jy", cur.jy);
+    if (cur.l !== lastState.l) set("l", cur.l);
+    if (cur.r !== lastState.r) set("r", cur.r);
 
     if (sample) {
       sample.f = frame;
@@ -123,5 +95,5 @@ const Capture = (function () {
     return null;
   }
 
-  return { tick, reset, setPort, setFidelity, seedFromBaseline };
+  return { tick, reset, setPort, seedFromBaseline };
 })();
