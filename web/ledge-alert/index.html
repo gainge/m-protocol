@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>ledge grab limit — m-protocol</title>
+    <style>
+      :root {
+        --bg: #0c0d10;
+        --panel: #16181d;
+        --line: #2a2f37;
+        --text: #d6d9df;
+        --muted: #7d8694;
+        --accent: #4ea1ff;
+        --good: #4cd964;
+        --warn: #ffcc00;
+        --bad: #ff4d4f;
+        --local: #4ea1ff;
+        --remote: #c08cff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 1.25rem;
+        font-family: ui-sans-serif, system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+
+      header {
+        display: flex;
+        align-items: baseline;
+        gap: 1rem;
+        flex-wrap: wrap;
+        margin-bottom: 1rem;
+      }
+      h1 {
+        font-size: 1.05rem;
+        margin: 0;
+        letter-spacing: 0.02em;
+      }
+      #conn {
+        font-size: 0.8rem;
+        padding: 0.15rem 0.6rem;
+        border-radius: 999px;
+      }
+      #conn.s-connecting {
+        background: #3a341a;
+        color: var(--warn);
+      }
+      #conn.s-open {
+        background: #143824;
+        color: var(--good);
+      }
+      #conn.s-closed {
+        background: #381414;
+        color: var(--bad);
+      }
+
+      /* Controls */
+      #controls {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        margin-bottom: 1rem;
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+      #controls label {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+      }
+      #limit-input {
+        width: 5rem;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        color: var(--text);
+        border-radius: 6px;
+        padding: 0.3rem 0.5rem;
+        font-size: 0.9rem;
+      }
+      button {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        color: var(--text);
+        border-radius: 6px;
+        padding: 0.35rem 0.7rem;
+        font-size: 0.85rem;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--accent);
+      }
+      #enable-sound.armed {
+        border-color: var(--good);
+        color: var(--good);
+      }
+
+      #hint {
+        font-size: 0.8rem;
+        color: var(--muted);
+        margin-bottom: 1rem;
+      }
+
+      /* Player grid */
+      #players {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: 0.9rem;
+      }
+
+      .player-card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 1rem 1.1rem;
+        position: relative;
+        overflow: hidden;
+      }
+      .player-card .role-badge {
+        position: absolute;
+        top: 0.9rem;
+        right: 1rem;
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        padding: 0.1rem 0.5rem;
+        border-radius: 999px;
+      }
+      .role-local {
+        background: #143049;
+        color: var(--local);
+      }
+      .role-remote {
+        background: #2c1f49;
+        color: var(--remote);
+      }
+      .role-none {
+        background: #222;
+        color: var(--muted);
+      }
+
+      .slot-label {
+        font-size: 0.75rem;
+        color: var(--muted);
+        letter-spacing: 0.04em;
+      }
+      .player-name {
+        font-size: 1.3rem;
+        font-weight: 700;
+        margin: 0.1rem 0 0.1rem;
+      }
+      .player-name.empty {
+        color: var(--muted);
+        font-weight: 400;
+      }
+      .connect-code {
+        font-size: 0.8rem;
+        color: var(--muted);
+        font-family: ui-monospace, monospace;
+        margin-bottom: 0.7rem;
+      }
+
+      .count-row {
+        display: flex;
+        align-items: baseline;
+        gap: 0.5rem;
+      }
+      .count {
+        font-size: 3rem;
+        font-weight: 800;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+      }
+      .count-limit {
+        font-size: 1rem;
+        color: var(--muted);
+      }
+      .count-meter {
+        margin-top: 0.6rem;
+        height: 6px;
+        background: #0a0b0e;
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      .count-meter > span {
+        display: block;
+        height: 100%;
+        background: var(--good);
+        transition:
+          width 0.15s ease,
+          background 0.15s ease;
+      }
+
+      /* Offender: the first to cross the limit */
+      .player-card.offender {
+        border-color: var(--bad);
+        background: #2a0f12;
+        animation: offender-pulse 0.9s ease-in-out infinite alternate;
+      }
+      .player-card.offender .count {
+        color: var(--bad);
+      }
+      .player-card.offender .count-meter > span {
+        background: var(--bad);
+      }
+      .offender-emoji {
+        font-size: 1.4rem;
+        margin-left: 0.3rem;
+      }
+      @keyframes offender-pulse {
+        from {
+          box-shadow: 0 0 0 0 rgba(255, 77, 79, 0);
+        }
+        to {
+          box-shadow: 0 0 22px 2px rgba(255, 77, 79, 0.55);
+        }
+      }
+
+      #no-data {
+        color: var(--muted);
+        font-size: 0.9rem;
+        padding: 2rem 0;
+      }
+
+      /* Confetti overlay */
+      #confetti {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 50;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>🪜 ledge grab limit</h1>
+      <span id="conn" class="s-connecting">connecting…</span>
+    </header>
+
+    <div id="controls">
+      <label>
+        limit
+        <input id="limit-input" type="number" min="1" step="1" value="60" />
+      </label>
+      <button id="reset-btn" type="button">reset counts</button>
+      <button id="enable-sound" type="button">🔊 enable sound</button>
+    </div>
+
+    <div id="hint">
+      Counts each player's <strong>CliffCatch</strong> (ledge grab). First player to reach the limit
+      is flagged. Click <em>enable sound</em> once so the browser allows the audio alert +
+      announcement.
+    </div>
+
+    <div id="no-data">Waiting for Dolphin / an active match…</div>
+    <div id="players" hidden></div>
+
+    <canvas id="confetti"></canvas>
+
+    <script src="../m-protocol.js"></script>
+    <script src="ledge-alert.js"></script>
+  </body>
+</html>
