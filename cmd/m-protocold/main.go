@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -46,6 +47,8 @@ func main() {
 		"path to asset bundle dir (manifest.json + stocks/ + series/; default: embedded; '-' disables)")
 	listenAddr := flag.String("listen", "127.0.0.1:43501",
 		"address to bind the WebSocket server")
+	disablePaths := flag.Bool("no-paths", false,
+		"disable the /paths.json discovery catalog (it will return 503)")
 	flag.Parse()
 
 	log.SetFlags(log.Ltime)
@@ -85,6 +88,14 @@ func main() {
 	}
 	if as != nil {
 		server.SetAssets(as)
+	}
+	if *disablePaths {
+		log.Printf("path catalog disabled by flag (-no-paths); /paths.json will return 503")
+	} else if b, err := json.Marshal(m.BuildCatalog()); err != nil {
+		log.Printf("warning: build path catalog: %v; /paths.json will return 503", err)
+	} else {
+		server.SetPaths(b)
+		log.Printf("path catalog ready: %d paths (/paths.json)", len(m.Paths()))
 	}
 	go func() {
 		if err := server.ListenAndServe(srvCtx); err != nil {

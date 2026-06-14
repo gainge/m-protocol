@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>m-protocol docs</title>
+    <!--
+      Open this page directly from disk (file://). Served over https:// it
+      cannot reach http://127.0.0.1 due to mixed-context blocking.
+
+      The page is a thin client over the daemon's static reference endpoints:
+        GET /paths.json   — the path-discovery catalog (this table)
+        GET /lookups.json — decode tables (cross-referenced per path)
+      Everything else here is the protocol-usage guide, mirrored from the
+      project's wire-protocol contract.
+    -->
+    <style>
+      body {
+        font-family: ui-monospace, Consolas, monospace;
+        margin: 1rem;
+        background: #111;
+        color: #ddd;
+        line-height: 1.5;
+      }
+      h1 {
+        font-size: 1.1rem;
+        margin: 0 0 0.25rem;
+      }
+      h2 {
+        font-size: 0.95rem;
+        margin: 1.5rem 0 0.5rem;
+        color: #8df;
+        border-bottom: 1px solid #333;
+        padding-bottom: 0.25rem;
+      }
+      a {
+        color: #8df;
+      }
+      .meta {
+        color: #888;
+        font-size: 12px;
+        margin-bottom: 0.5rem;
+      }
+      .meta.err {
+        color: #f66;
+      }
+      .controls {
+        margin: 0.5rem 0;
+      }
+      .controls input[type="text"] {
+        background: #000;
+        color: #ddd;
+        border: 1px solid #444;
+        padding: 0.25rem 0.5rem;
+        font: inherit;
+        width: 22rem;
+      }
+      .controls label {
+        color: #888;
+        margin-left: 1rem;
+        font-size: 12px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 12px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 0.3rem 0.6rem;
+        border-bottom: 1px solid #222;
+        vertical-align: top;
+      }
+      th {
+        position: sticky;
+        top: 0;
+        background: #1a1a1a;
+        color: #888;
+        cursor: default;
+      }
+      tbody tr:hover {
+        background: #181818;
+      }
+      .path {
+        color: #fc6;
+        cursor: pointer;
+      }
+      .path:hover {
+        text-decoration: underline;
+      }
+      .type {
+        color: #8df;
+      }
+      .nullable {
+        color: #f88;
+      }
+      .desc {
+        color: #bbb;
+      }
+      .lookup {
+        color: #6c6;
+      }
+      code {
+        background: #000;
+        padding: 0.1rem 0.3rem;
+        border-radius: 3px;
+        color: #fc6;
+      }
+      pre {
+        background: #000;
+        padding: 0.6rem;
+        border-radius: 3px;
+        overflow-x: auto;
+        font-size: 12px;
+      }
+      .guide {
+        max-width: 60rem;
+      }
+      .guide ul {
+        padding-left: 1.2rem;
+      }
+      .pill {
+        display: inline-block;
+        background: #000;
+        border: 1px solid #444;
+        border-radius: 3px;
+        padding: 0 0.35rem;
+        color: #aaa;
+        font-size: 11px;
+      }
+      #copyToast {
+        position: fixed;
+        bottom: 1rem;
+        right: 1rem;
+        background: #2a4;
+        color: #000;
+        padding: 0.4rem 0.8rem;
+        border-radius: 3px;
+        opacity: 0;
+        transition: opacity 0.2s;
+        pointer-events: none;
+      }
+      #copyToast.show {
+        opacity: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>m-protocol &mdash; available paths &amp; usage</h1>
+    <div class="meta" id="meta">loading catalog from the daemon&hellip;</div>
+
+    <h2>Subscribable paths</h2>
+    <div class="controls">
+      <input id="filter" type="text" placeholder="filter by path or description&hellip;" />
+      <label><input type="checkbox" id="nullableOnly" /> nullable only</label>
+      <label><input type="checkbox" id="debugHide" checked /> hide debug fields</label>
+      <span class="meta" id="count"></span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>path</th>
+          <th>type</th>
+          <th>nullable</th>
+          <th>description</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+
+    <h2>Using the daemon</h2>
+    <div class="guide" id="guide"></div>
+
+    <div id="copyToast">copied</div>
+
+    <script>
+      const HTTP = "http://127.0.0.1:43501";
+
+      const $meta = document.getElementById("meta");
+      const $rows = document.getElementById("rows");
+      const $count = document.getElementById("count");
+      const $filter = document.getElementById("filter");
+      const $nullableOnly = document.getElementById("nullableOnly");
+      const $debugHide = document.getElementById("debugHide");
+      const $toast = document.getElementById("copyToast");
+
+      let catalog = null; // { game, mapVersion, paths: [...] }
+      let lookupsXref = {}; // path -> lookups table name (best-effort)
+
+      function toast(text) {
+        $toast.textContent = text;
+        $toast.classList.add("show");
+        setTimeout(() => $toast.classList.remove("show"), 900);
+      }
+
+      // Copy a ready-to-paste subscribe pattern for a path. A path with dots
+      // gets its parent prefix offered as `prefix.*`; the exact path is copied
+      // on a plain click.
+      function copy(text) {
+        navigator.clipboard?.writeText(text).then(
+          () => toast(`copied: ${text}`),
+          () => toast("copy failed")
+        );
+      }
+
+      function render() {
+        if (!catalog) return;
+        const q = $filter.value.trim().toLowerCase();
+        const nullableOnly = $nullableOnly.checked;
+        const hideDebug = $debugHide.checked;
+
+        $rows.textContent = "";
+        let shown = 0;
+        for (const p of catalog.paths) {
+          if (hideDebug && p.debug) continue;
+          if (nullableOnly && !p.nullable) continue;
+          if (q && !p.path.toLowerCase().includes(q) && !(p.desc || "").toLowerCase().includes(q))
+            continue;
+
+          const tr = document.createElement("tr");
+
+          const tdPath = document.createElement("td");
+          const span = document.createElement("span");
+          span.className = "path";
+          span.textContent = p.path;
+          span.title = "click to copy this exact path · shift-click to copy its prefix.* pattern";
+          span.addEventListener("click", (e) => {
+            if (e.shiftKey) {
+              const prefix = p.path.includes(".")
+                ? p.path.slice(0, p.path.lastIndexOf("."))
+                : p.path;
+              copy(prefix + ".*");
+            } else {
+              copy(p.path);
+            }
+          });
+          tdPath.appendChild(span);
+          if (p.debug) {
+            const pill = document.createElement("span");
+            pill.className = "pill";
+            pill.textContent = "debug";
+            pill.style.marginLeft = "0.4rem";
+            tdPath.appendChild(pill);
+          }
+          tr.appendChild(tdPath);
+
+          const tdType = document.createElement("td");
+          tdType.className = "type";
+          tdType.textContent = p.type + (p.length ? `[${p.length}]` : "");
+          tr.appendChild(tdType);
+
+          const tdNull = document.createElement("td");
+          tdNull.className = "nullable";
+          tdNull.textContent = p.nullable ? "T | null" : "";
+          tr.appendChild(tdNull);
+
+          const tdDesc = document.createElement("td");
+          tdDesc.className = "desc";
+          tdDesc.textContent = p.desc || "";
+          const xref = lookupsXref[p.path];
+          if (xref) {
+            const tag = document.createElement("span");
+            tag.className = "lookup";
+            tag.textContent = `  (lookups: ${xref})`;
+            tdDesc.appendChild(tag);
+          }
+          tr.appendChild(tdDesc);
+
+          $rows.appendChild(tr);
+          shown++;
+        }
+        $count.textContent = `${shown} / ${catalog.paths.length} paths`;
+      }
+
+      async function loadCatalog() {
+        try {
+          const res = await fetch(`${HTTP}/paths.json`);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          catalog = await res.json();
+          $meta.classList.remove("err");
+          $meta.innerHTML = `game <b>${catalog.game}</b> · mapVersion <b>${catalog.mapVersion}</b> · ${catalog.paths.length} paths · source <code>${HTTP}/paths.json</code>`;
+          render();
+        } catch (err) {
+          $meta.classList.add("err");
+          $meta.innerHTML = `could not reach ${HTTP}/paths.json (${err.message}). Start the daemon, then reload this page from <code>file://</code>.`;
+        }
+      }
+
+      // Best-effort cross-reference: pair a path with a lookups table when the
+      // table name is referenced in the path's description (e.g. "lookups
+      // 'character'") or matches the leaf name. Purely advisory.
+      async function loadLookups() {
+        try {
+          const res = await fetch(`${HTTP}/lookups.json`);
+          if (!res.ok) return;
+          const lk = await res.json();
+          const tables = Object.keys(lk.tables || {});
+          if (!catalog) return;
+          for (const p of catalog.paths) {
+            const hay = (p.desc || "").toLowerCase();
+            const hit = tables.find((t) => hay.includes(`'${t.toLowerCase()}'`));
+            if (hit) lookupsXref[p.path] = hit;
+          }
+          render();
+        } catch (_) {
+          /* lookups are optional; ignore */
+        }
+      }
+
+      const GUIDE = `
+<p>The daemon exposes raw Melee memory as typed values at named <b>paths</b>. A
+consumer opens a WebSocket, sends one <code>hello</code> with its subscription
+patterns, and receives a <code>snapshot</code> of current values followed by
+<code>delta</code> frames as values change (~60Hz).</p>
+
+<h3 style="color:#8df;font-size:0.85rem;">1. Connect &amp; subscribe</h3>
+<pre>const ws = new WebSocket("ws://127.0.0.1:43501/ws");
+ws.onopen = () => ws.send(JSON.stringify({
+  type: "hello",
+  protocol: "1",
+  subscribe: ["match.*", "player.1.*", "stage.*"]
+}));</pre>
+
+<h3 style="color:#8df;font-size:0.85rem;">2. Subscription patterns</h3>
+<ul>
+  <li><code>"*"</code> (or an empty array) &mdash; every path</li>
+  <li><code>"player.1.*"</code> &mdash; everything under a dotted prefix</li>
+  <li><code>"match.paused"</code> &mdash; one exact path</li>
+  <li>Mid-string wildcards (<code>"x.*.y"</code>) are <b>not</b> supported &mdash;
+      they are reported back in <code>welcome.subscriptionWarnings</code> and never match.</li>
+</ul>
+<p>Click any path above to copy it; shift-click to copy its <code>prefix.*</code> pattern.</p>
+
+<h3 style="color:#8df;font-size:0.85rem;">3. Messages you'll receive</h3>
+<ul>
+  <li><code>welcome</code> &mdash; protocol/game/version handshake (+ any subscription warnings)</li>
+  <li><code>attach</code> / <code>detach</code> &mdash; Dolphin connected / went away</li>
+  <li><code>snapshot</code> &mdash; full current value set for your subscription</li>
+  <li><code>delta</code> &mdash; only the values that changed this tick</li>
+  <li><code>lagged</code> &mdash; a slow consumer had frames dropped (then catches up)</li>
+</ul>
+
+<h3 style="color:#8df;font-size:0.85rem;">4. null means "pointer invalid"</h3>
+<p>Paths marked <span class="nullable">T | null</span> are pointer-chased
+(e.g. <code>player.N.entity.*</code>, <code>slippi.*</code>). They emit
+<code>null</code> when their owning pointer is currently invalid &mdash; between
+matches, on the character-select screen, or when an entity is torn down &mdash;
+and resume emitting typed values when it becomes valid again. Treat their value
+type as <code>T | null</code>. Direct fields never emit null.</p>
+
+<h3 style="color:#8df;font-size:0.85rem;">5. Decoding raw ids</h3>
+<p>Many fields are raw numeric ids (character, stage, action-state, &hellip;).
+Fetch <code>${HTTP}/lookups.json</code> once and decode against it. Tagged rows
+above name the relevant table. Base character art is served under
+<code>${HTTP}/assets/*</code>.</p>
+`;
+
+      document.getElementById("guide").innerHTML = GUIDE;
+      $filter.addEventListener("input", render);
+      $nullableOnly.addEventListener("change", render);
+      $debugHide.addEventListener("change", render);
+
+      loadCatalog().then(loadLookups);
+    </script>
+  </body>
+</html>

@@ -79,6 +79,7 @@ type templateEntry struct {
 	Offset   uint32          `yaml:"offset"`
 	Type     string          `yaml:"type"`
 	Name     string          `yaml:"name"`
+	Desc     string          `yaml:"desc,omitempty"`
 	Debug    *bool           `yaml:"debug,omitempty"`
 	Length   *int            `yaml:"length,omitempty"`
 	Template string          `yaml:"template,omitempty"`
@@ -89,6 +90,7 @@ type topField struct {
 	Address  uint32          `yaml:"address"`
 	Type     string          `yaml:"type"`
 	Name     string          `yaml:"name"`
+	Desc     string          `yaml:"desc,omitempty"`
 	Debug    *bool           `yaml:"debug,omitempty"`
 	Length   *int            `yaml:"length,omitempty"`
 	Template string          `yaml:"template,omitempty"`
@@ -105,6 +107,7 @@ type group struct {
 type groupPointer struct {
 	Offset   uint32 `yaml:"offset"`
 	Name     string `yaml:"name"`
+	Desc     string `yaml:"desc,omitempty"`
 	Template string `yaml:"template"`
 }
 
@@ -120,6 +123,7 @@ type fieldJSON struct {
 	Offset  string      `json:"offset,omitempty"`
 	Type    string      `json:"type"`
 	Name    string      `json:"name,omitempty"`
+	Desc    string      `json:"desc,omitempty"`
 	Debug   *bool       `json:"debug,omitempty"`
 	Length  *int        `json:"length,omitempty"`
 	Struct  []fieldJSON `json:"struct,omitempty"`
@@ -166,6 +170,7 @@ func renderMap(data []byte) ([]byte, error) {
 					Address: hex32(b.Address + e.Offset),
 					Type:    e.Type,
 					Name:    prefix + e.Name,
+					Desc:    e.Desc,
 					Debug:   e.Debug,
 				})
 			}
@@ -182,6 +187,7 @@ func renderMap(data []byte) ([]byte, error) {
 					Address: hex32(b.Address + p.Offset),
 					Type:    "pointer",
 					Name:    prefix + p.Name,
+					Desc:    p.Desc,
 					Struct:  sub,
 				})
 			}
@@ -211,6 +217,7 @@ func convertTopField(f topField, templates map[string][]templateEntry) (fieldJSO
 		Address: hex32(f.Address),
 		Type:    f.Type,
 		Name:    f.Name,
+		Desc:    f.Desc,
 		Debug:   f.Debug,
 		Length:  f.Length,
 	}
@@ -245,6 +252,7 @@ func convertTemplateEntries(entries []templateEntry, templates map[string][]temp
 			Offset: hex32(e.Offset),
 			Type:   e.Type,
 			Name:   e.Name,
+			Desc:   e.Desc,
 			Debug:  e.Debug,
 			Length: e.Length,
 		}

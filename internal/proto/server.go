@@ -52,6 +52,11 @@ type Server struct {
 	// plain field guarded by the same lifecycle as lookups suffices.
 	assetsMu sync.RWMutex
 	assets   AssetServer
+
+	// Path-discovery catalog served over /paths.json. nil bytes → 503.
+	// Derived from the loaded map and set once at startup via SetPaths.
+	pathsMu    sync.RWMutex
+	pathsBytes []byte
 }
 
 // AssetServer resolves character ids to embedded art bytes. It is satisfied
@@ -115,6 +120,16 @@ func (s *Server) snapshotLookupsVersion() string {
 	return s.lookupsVersion
 }
 
+// SetPaths attaches the path-discovery catalog served at /paths.json. Pass
+// nil bytes to disable the endpoint (it will respond 503). The catalog is
+// versioned by the map's version (already advertised in welcome), so it adds
+// no new welcome field. Safe to call before serving.
+func (s *Server) SetPaths(b []byte) {
+	s.pathsMu.Lock()
+	s.pathsBytes = b
+	s.pathsMu.Unlock()
+}
+
 // SetAssets attaches the base-art server backing /assets/*. Pass nil to leave
 // those endpoints disabled (they respond 503). Safe to call before serving.
 func (s *Server) SetAssets(a AssetServer) {
@@ -143,6 +158,7 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ws", s.handleWS)
 	mux.HandleFunc("/lookups.json", s.handleLookups)
+	mux.HandleFunc("/paths.json", s.handlePaths)
 	mux.HandleFunc("/assets/manifest.json", s.handleAssetManifest)
 	mux.HandleFunc("/assets/stock/", s.handleAssetStock)
 	mux.HandleFunc("/assets/series/", s.handleAssetSeries)
@@ -296,6 +312,30 @@ func (s *Server) handleLookups(w http.ResponseWriter, r *http.Request) {
 	s.lookupsMu.RUnlock()
 	if body == nil {
 		http.Error(w, "lookups sidecar not available", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	if r.Method == http.MethodHead {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	_, _ = w.Write(body)
+}
+
+// handlePaths serves the path-discovery catalog. If no catalog has been
+// registered via SetPaths the handler responds 503; the daemon is still
+// fully usable over /ws.
+func (s *Server) handlePaths(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	s.pathsMu.RLock()
+	body := s.pathsBytes
+	s.pathsMu.RUnlock()
+	if body == nil {
+		http.Error(w, "path catalog not available", http.StatusServiceUnavailable)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

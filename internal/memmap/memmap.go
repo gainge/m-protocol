@@ -108,6 +108,7 @@ type Field struct {
 	Offset  uint32  // offset relative to parent pointer (struct entries)
 	Type    Kind
 	Name    string  // dotted path, e.g. "player.1.position_x"
+	Desc    string  // optional human-readable documentation
 	Debug   bool
 	Length  uint32  // byte length for KindString; 0 for all other kinds
 	Struct  []Field // populated when Type == KindPointer
@@ -138,6 +139,7 @@ type rawJSONField struct {
 	Offset  string         `json:"offset,omitempty"`
 	Type    string         `json:"type"`
 	Name    string         `json:"name,omitempty"`
+	Desc    string         `json:"desc,omitempty"`
 	Debug   *bool          `json:"debug,omitempty"`
 	Length  *int           `json:"length,omitempty"`
 	Struct  []rawJSONField `json:"struct,omitempty"`
@@ -196,7 +198,7 @@ func convertField(rf rawJSONField, topLevel bool) (Field, error) {
 	if err != nil {
 		return Field{}, fmt.Errorf("name=%q: %w", rf.Name, err)
 	}
-	f := Field{Type: kind, Name: rf.Name}
+	f := Field{Type: kind, Name: rf.Name, Desc: rf.Desc}
 	if rf.Debug != nil {
 		f.Debug = *rf.Debug
 	}
@@ -326,4 +328,92 @@ func (m *Map) PointerFieldCount() int {
 		}
 	}
 	return n
+}
+
+// PathInfo describes one emittable wire path for the discovery catalog.
+//
+// Nullable mirrors the protocol's null-on-invalidation contract: any path
+// reached through a pointer can emit null when its owning pointer is invalid,
+// whereas direct (top-level address) fields never do.
+type PathInfo struct {
+	Path     string `json:"path"`
+	Type     string `json:"type"`
+	Nullable bool   `json:"nullable"`
+	Length   uint32 `json:"length,omitempty"`
+	Debug    bool   `json:"debug,omitempty"`
+	Desc     string `json:"desc,omitempty"`
+}
+
+// Catalog is the document served at GET /paths.json: every subscribable path
+// the loaded map can emit, with its wire type, nullability, and documentation.
+type Catalog struct {
+	Game       string     `json:"game"`
+	MapVersion string     `json:"mapVersion"`
+	Paths      []PathInfo `json:"paths"`
+}
+
+// Paths enumerates every leaf path the map can emit, sorted by path. Direct
+// fields are non-nullable; everything chased through a pointer is nullable.
+// Pointer name-joining matches the engine's rule (empty components are
+// skipped, so an unnamed inner pointer acts as a passthrough prefix).
+func (m *Map) Paths() []PathInfo {
+	var out []PathInfo
+	for _, f := range m.DirectFields() {
+		out = append(out, leafInfo(f, f.Name, false))
+	}
+	for _, f := range m.PointerFields() {
+		out = appendPointerPaths(out, f, "")
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
+	return out
+}
+
+func appendPointerPaths(out []PathInfo, f Field, parentPrefix string) []PathInfo {
+	prefix := joinPath(parentPrefix, f.Name)
+	for _, sub := range f.Struct {
+		if sub.Type == KindPointer {
+			out = appendPointerPaths(out, sub, prefix)
+			continue
+		}
+		if sub.Type == KindUnknown {
+			continue
+		}
+		out = append(out, leafInfo(sub, joinPath(prefix, sub.Name), true))
+	}
+	return out
+}
+
+func leafInfo(f Field, path string, nullable bool) PathInfo {
+	return PathInfo{
+		Path:     path,
+		Type:     f.Type.String(),
+		Nullable: nullable,
+		Length:   f.Length,
+		Debug:    f.Debug,
+		Desc:     f.Desc,
+	}
+}
+
+// joinPath joins a dotted prefix and a leaf name, skipping empty components so
+// an unnamed intermediate pointer acts as a passthrough (yielding
+// "slippi.connection_state" rather than "slippi..connection_state"). Mirrors
+// the engine's path-joining rule.
+func joinPath(prefix, name string) string {
+	switch {
+	case prefix == "":
+		return name
+	case name == "":
+		return prefix
+	default:
+		return prefix + "." + name
+	}
+}
+
+// Catalog builds the served path-discovery document from the map.
+func (m *Map) BuildCatalog() Catalog {
+	return Catalog{
+		Game:       m.GameID,
+		MapVersion: m.Version,
+		Paths:      m.Paths(),
+	}
 }

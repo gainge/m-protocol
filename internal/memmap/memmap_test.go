@@ -2,6 +2,7 @@ package memmap
 
 import (
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -193,5 +194,72 @@ func TestDirectFieldsFilter(t *testing.T) {
 	}
 	if names["ptr"] || names["junk"] {
 		t.Fatalf("pointer/unknown leaked into direct fields: %v", names)
+	}
+}
+
+// TestMapPaths verifies the discovery catalog: direct fields are
+// non-nullable, anything chased through a pointer is nullable and carries
+// its desc, and an unnamed inner pointer acts as a passthrough prefix
+// (no doubled dot).
+func TestMapPaths(t *testing.T) {
+	m := &Map{
+		GameID:  "GALE01-02",
+		Version: "test",
+		Fields: []Field{
+			{Address: 0x80000001, Type: KindBool, Name: "match.paused"},
+			{Address: 0x80000010, Type: KindPointer, Name: "player.1", Struct: []Field{
+				{Offset: 0xB0, Type: KindPointer, Name: "entity", Struct: []Field{
+					{Offset: 0x8C, Type: KindFloat32, Name: "facing", Desc: "1=right, -1=left"},
+				}},
+			}},
+			// Unnamed inner pointer (passthrough): children emit at slippi.<leaf>.
+			{Address: 0x80000020, Type: KindPointer, Name: "slippi", Struct: []Field{
+				{Offset: 0x0, Type: KindPointer, Name: "", Struct: []Field{
+					{Offset: 0x0, Type: KindU8, Name: "connection_state"},
+				}},
+			}},
+		},
+	}
+
+	byPath := map[string]PathInfo{}
+	for _, p := range m.Paths() {
+		byPath[p.Path] = p
+	}
+
+	direct, ok := byPath["match.paused"]
+	if !ok || direct.Nullable {
+		t.Fatalf("match.paused: want present & non-nullable, got %+v (present=%v)", direct, ok)
+	}
+
+	facing, ok := byPath["player.1.entity.facing"]
+	if !ok {
+		t.Fatalf("player.1.entity.facing missing from catalog: %v", byPath)
+	}
+	if !facing.Nullable {
+		t.Errorf("pointer-chased path should be nullable: %+v", facing)
+	}
+	if facing.Desc != "1=right, -1=left" {
+		t.Errorf("desc not carried through: %q", facing.Desc)
+	}
+	if facing.Type != "float" {
+		t.Errorf("type mismatch: got %q want float", facing.Type)
+	}
+
+	if _, ok := byPath["slippi.connection_state"]; !ok {
+		t.Fatalf("passthrough path slippi.connection_state missing: %v", byPath)
+	}
+	for p := range byPath {
+		if strings.Contains(p, "..") {
+			t.Errorf("doubled dot in path (passthrough join broken): %q", p)
+		}
+	}
+
+	// BuildCatalog carries map identity.
+	cat := m.BuildCatalog()
+	if cat.Game != "GALE01-02" || cat.MapVersion != "test" {
+		t.Errorf("catalog identity wrong: %+v", cat)
+	}
+	if len(cat.Paths) != len(byPath) {
+		t.Errorf("catalog path count %d != unique paths %d", len(cat.Paths), len(byPath))
 	}
 }
