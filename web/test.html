@@ -52,6 +52,21 @@
         font-size: 12px;
         margin: 0.25rem 0 0.5rem;
       }
+      #download {
+        font: inherit;
+        font-size: 12px;
+        background: #222;
+        color: #aaa;
+        border: 1px solid #444;
+        padding: 0.15rem 0.5rem;
+        cursor: pointer;
+        border-radius: 3px;
+        float: right;
+      }
+      #download:hover {
+        background: #333;
+        color: #ddd;
+      }
       #log {
         white-space: pre-wrap;
         font-size: 12px;
@@ -89,7 +104,10 @@
       <input id="sub" placeholder='e.g. "match.*,player.1.*" (default "*")' />
       <button id="reconnect">reconnect</button>
     </div>
-    <div class="stats" id="stats">snapshots: 0 · deltas: 0 · lagged-events: 0 · paths-seen: 0</div>
+    <div class="stats" id="stats">
+      snapshots: 0 · deltas: 0 · lagged-events: 0 · paths-seen: 0
+      <button id="download">Download log (.jsonl)</button>
+    </div>
     <div id="log"></div>
 
     <script>
@@ -100,6 +118,7 @@
       const $stats = document.getElementById("stats");
       const $sub = document.getElementById("sub");
       const $reconnect = document.getElementById("reconnect");
+      const $download = document.getElementById("download");
 
       // Prefill subscription from ?sub=match.*,player.1.* etc.
       const params = new URLSearchParams(location.search);
@@ -107,6 +126,10 @@
 
       let ws = null;
       let stats = { snapshots: 0, deltas: 0, lagged: 0, paths: new Set() };
+
+      // JSONL buffer — accumulates across reconnects, never cleared.
+      // Each entry: { ts, kind: "recv"|"sent"|"info"|"err", msg? (object), text? (string) }
+      const logBuffer = [];
 
       function setStatus(text, cls) {
         $status.textContent = text;
@@ -116,9 +139,23 @@
         const ts = new Date().toISOString().slice(11, 23);
         $log.textContent += `[${ts}] ${text}\n`;
         $log.scrollTop = $log.scrollHeight;
+        if (cls === "info" || cls === "err") {
+          logBuffer.push({ ts: new Date().toISOString(), kind: cls, text });
+        }
       }
       function renderStats() {
-        $stats.textContent = `snapshots: ${stats.snapshots} · deltas: ${stats.deltas} · lagged-events: ${stats.lagged} · paths-seen: ${stats.paths.size}`;
+        $stats.firstChild.textContent = `snapshots: ${stats.snapshots} · deltas: ${stats.deltas} · lagged-events: ${stats.lagged} · paths-seen: ${stats.paths.size} · buffered: ${logBuffer.length} `;
+      }
+      function downloadLog() {
+        if (logBuffer.length === 0) return;
+        const lines = logBuffer.map((e) => JSON.stringify(e)).join("\n");
+        const blob = new Blob([lines], { type: "application/x-ndjson" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `m-protocol-${new Date().toISOString().replace(/[:.]/g, "-")}.jsonl`;
+        a.click();
+        URL.revokeObjectURL(url);
       }
 
       function connect() {
@@ -144,6 +181,7 @@
           setStatus("open", "status-open");
           ws.send(JSON.stringify(hello));
           logLine(`→ ${JSON.stringify(hello)}`, "sent");
+          logBuffer.push({ ts: new Date().toISOString(), kind: "sent", msg: hello });
         });
 
         ws.addEventListener("message", (e) => {
@@ -154,6 +192,8 @@
             logLine(`← (non-JSON) ${e.data}`, "err");
             return;
           }
+
+          logBuffer.push({ ts: new Date().toISOString(), kind: "recv", msg });
 
           if (msg.type === "snapshot") {
             const keys = Object.keys(msg.values || {});
@@ -194,6 +234,7 @@
       $sub.addEventListener("keydown", (e) => {
         if (e.key === "Enter") connect();
       });
+      $download.addEventListener("click", downloadLog);
       connect();
     </script>
   </body>

@@ -197,10 +197,26 @@ class Engine {
   // at the finishing frame (the global counter keeps ticking after a run ends,
   // unlike the visual timer) and keeps it at 0 while IDLE. Leaves the prior
   // value untouched if `frame` isn't a number yet.
+  //
+  // While ARMED, the frame counter ticks continuously through CSS and loading
+  // screens before resetting to ~0 when the pre-GO countdown actually begins.
+  // Two sources of stale reads to suppress:
+  //   1. relFrame > 0: counter hasn't reset yet (or previous match's final frame
+  //      is still cached); any positive relFrame in ARMED state is invalid.
+  //   2. !targetsArmed: even if relFrame ≤ 0, the counter can pass through
+  //      values in [0, 124) during the reset process before targets initialize.
+  //      targetsArmed flips true on the same delta that delivers btargets = 10
+  //      (the first reliable signal that the stage is fully loaded). Any frame
+  //      write before that is still pre-load noise.
+  // The update resumes once both conditions are satisfied: targets armed AND
+  // relFrame ≤ 0.
   _updateFrame() {
     if (!this._isLive()) return;
     const f = this.values["frame"];
-    if (typeof f === "number") this.currentFrame = f + TIMER_START_FRAME;
+    if (typeof f !== "number") return;
+    const relFrame = f + TIMER_START_FRAME;
+    if (this.state === "ARMED" && (!this.targetsArmed || relFrame > 0)) return;
+    this.currentFrame = relFrame;
   }
 
   _reevaluatePort() {
@@ -359,6 +375,15 @@ class Engine {
       this.splitsFired = Object.create(null);
       this.runId++;
       this.targetsArmed = false;
+      // The scene frame counter (0x80479D60) resets to ~0 a few ticks AFTER
+      // menu.minor flips to INGAME. The cached `frame` value at this moment is
+      // stale — it could be the previous match's final frame (triggering a large
+      // positive currentFrame), or any value in [0, 124) from a Z-reset mid-run
+      // (triggering a wrong negative position). Either way, the _updateFrame()
+      // above produced a stale currentFrame. Reset unconditionally so the display
+      // shows a valid "-2.04" placeholder; the first frame delta after the stage
+      // finishes loading corrects it to the actual countdown position.
+      this.currentFrame = TIMER_START_FRAME;
       return;
     }
 
