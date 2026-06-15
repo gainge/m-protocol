@@ -102,6 +102,23 @@ h1 small {
   filter: grayscale(1) brightness(0.45) opacity(0.7);
 }
 
+/* Surfaced when menu.major reports Slippi replay playback — all tiles source
+   input from the player entity in this state, so the indicator lives once in
+   the header rather than on each tile (see ControllerTile._source). */
+#replay-badge {
+  font-family: ui-monospace, Consolas, monospace;
+  font-weight: 700;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  color: #0b0b0d;
+  background: rgb(255, 235, 0);
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+}
+#replay-badge[hidden] {
+  display: none;
+}
+
 .port-chip {
   position: absolute;
   top: 8px;

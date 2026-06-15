@@ -2,6 +2,11 @@
 
 // BTN, isPressed, PORT_COLORS, BUTTON_COLORS come from buttons.js loaded earlier.
 
+// menu.major scene id for Slippi replay playback (lookups table 'menus', id 14).
+// In this scene the physical controller is idle and recorded inputs drive the
+// player entity instead — see ControllerTile._source.
+const SCENE_SLIPPI_REPLAY = 0x0e;
+
 // We tint white PNG masks with the canonical button color via an offscreen
 // canvas (drawImage + globalCompositeOperation="source-in" + fillRect).
 //
@@ -328,16 +333,10 @@ class ControllerTile {
   // -------- render --------
 
   render(state) {
-    const v = state.values;
-    const port = this.port;
+    const src = this._source(state.values);
+    this.root.classList.toggle("unplugged", !src.plugged);
 
-    // Plugged state — Melee writes 0x00 to controller.N.plugged once a
-    // controller is detected; the byte is 0xFF (or absent) otherwise.
-    // Note: unplugging mid-session does not reset the byte (Melee quirk).
-    const plugged = v[`controller.${port}.plugged`] === 0;
-    this.root.classList.toggle("unplugged", !plugged);
-
-    const mask = v[`controller.${port}.buttons.pressed`] | 0;
+    const mask = src.buttons;
 
     // Face buttons — outline stays visible; filled fades in when pressed.
     for (const b of BUTTONS) {
@@ -352,26 +351,74 @@ class ControllerTile {
     }
 
     // Sticks
-    const jx = v[`controller.${port}.joystick.x`] || 0;
-    const jy = v[`controller.${port}.joystick.y`] || 0;
-    this._applyStick(this.joyStick, jx, jy);
+    this._applyStick(this.joyStick, src.joyX, src.joyY);
+    this._applyStick(this.cStick, src.cX, src.cY);
 
-    const cx = v[`controller.${port}.cstick.x`] || 0;
-    const cy = v[`controller.${port}.cstick.y`] || 0;
-    this._applyStick(this.cStick, cx, cy);
-
-    // Triggers (0..1 floats from controller.N.analog.{l,r})
-    const al = clamp01(v[`controller.${port}.analog.l`] || 0);
-    const ar = clamp01(v[`controller.${port}.analog.r`] || 0);
+    // Triggers
     const lDigital = isPressed(mask, BTN.L);
     const rDigital = isPressed(mask, BTN.R);
     // Digital press forces analog to 100% (mirrors m-overlay's default.lua).
-    const lAnalog = lDigital ? 1 : al;
-    const rAnalog = rDigital ? 1 : ar;
+    const lAnalog = lDigital ? 1 : src.analogL;
+    const rAnalog = rDigital ? 1 : src.analogR;
     this.trigL.analogFill.style.transform = `scaleX(${lAnalog})`;
     this.trigR.analogFill.style.transform = `scaleX(${rAnalog})`;
     this.trigL.digital.classList.toggle("on", lDigital);
     this.trigR.digital.classList.toggle("on", rDigital);
+  }
+
+  // Resolve which memory source feeds this tile, mirroring m-overlay's
+  // replay handling: the raw controller.N.* struct reflects the physical
+  // port, but during Slippi replay playback the physical controller is idle —
+  // the recorded inputs only drive the player entity. So when menu.major is
+  // the replay scene we read player.N.entity.controller.* instead, which is
+  // the input actually animating gameplay (in both live and replay it is the
+  // post-processing copy; only in replay does it diverge from the raw struct).
+  //
+  // Returns a normalized snapshot so render() stays source-agnostic.
+  _source(v) {
+    const port = this.port;
+    const replay = v["menu.major"] === SCENE_SLIPPI_REPLAY;
+
+    if (replay) {
+      const base = `player.${port}.entity.controller.`;
+      const buttons = v[`${base}buttons.pressed`];
+      // Entity paths are pointer-chased: null between matches / on CSS / while
+      // the replay is still loading. Treat absent as "no active input".
+      const present = buttons != null;
+      // Replay data exposes a single processed analog value, not per-trigger
+      // L/R bytes. We can't recover which shoulder produced it, so we feed the
+      // same value to both bars; the digital L/R bits above still disambiguate
+      // a hard press. (m-overlay collapses this to one combined bar.)
+      const analog = clamp01(v[`${base}analog.float`] || 0);
+      return {
+        replay: true,
+        plugged: present,
+        buttons: buttons | 0,
+        joyX: v[`${base}joystick.x`] || 0,
+        joyY: v[`${base}joystick.y`] || 0,
+        cX: v[`${base}cstick.x`] || 0,
+        cY: v[`${base}cstick.y`] || 0,
+        analogL: analog,
+        analogR: analog,
+      };
+    }
+
+    // Live (local VS or Slippi netplay): the raw per-port struct is authoritative.
+    // Plugged — Melee writes 0x00 to controller.N.plugged once a controller is
+    // detected; the byte is 0xFF (or absent) otherwise. Note: unplugging
+    // mid-session does not reset the byte (Melee quirk).
+    const base = `controller.${port}.`;
+    return {
+      replay: false,
+      plugged: v[`${base}plugged`] === 0,
+      buttons: v[`${base}buttons.pressed`] | 0,
+      joyX: v[`${base}joystick.x`] || 0,
+      joyY: v[`${base}joystick.y`] || 0,
+      cX: v[`${base}cstick.x`] || 0,
+      cY: v[`${base}cstick.y`] || 0,
+      analogL: clamp01(v[`${base}analog.l`] || 0),
+      analogR: clamp01(v[`${base}analog.r`] || 0),
+    };
   }
 
   _applyStick(stick, x, y) {

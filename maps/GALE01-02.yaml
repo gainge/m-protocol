@@ -18,7 +18,7 @@
 gameId: GALE01-02
 name: Super Smash Bros. Melee (NTSC v1.2)
 source: maps/GALE01-02.yaml
-version: "2026-06-13"
+version: "2026-06-14"
 
 templates:
   # 0x44-byte controller struct, replicated per port (1..4) at 0x804C1FAC + 0x44*(port-1).
@@ -197,8 +197,8 @@ fields:
 
   # Top-level frame counter and menu identifiers.
   - { address: 0x80479D60, type: u32,  name: frame, desc: "Global GameCube frame counter (in-engine, not the daemon tick)." }
-  - { address: 0x80479D30, type: u8,   name: menu.major,           desc: "Major menu/scene id (decode via lookups 'menu_major').", debug: true }
-  - { address: 0x80479D33, type: u8,   name: menu.minor,           desc: "Minor menu/sub-scene id.", debug: true }
+  - { address: 0x80479D30, type: u8,   name: menu.major,           desc: "Top-level scene id and the live/online/replay discriminator. Notable values: 0x02 local VS match, 0x08 Slippi online netplay, 0x0E Slippi replay playback. Decode via lookups 'menus'; pair with menu.minor for the in-match sub-scene." }
+  - { address: 0x80479D33, type: u8,   name: menu.minor,           desc: "Minor menu/sub-scene id; within a scene, signals state such as CSS vs. in-match.", debug: true }
   - { address: 0x804D6598, type: u8,   name: menu.player_one_port, desc: "Port controlling menu navigation.", debug: true }
   - { address: 0x804807C8, type: bool, name: menu.teams,           desc: "True when teams mode is selected in the menu." }
 

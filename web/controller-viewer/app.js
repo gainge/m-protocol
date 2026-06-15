@@ -3,7 +3,17 @@
 // ControllerTile comes from controller.js loaded earlier.
 
 const ENDPOINT = "ws://127.0.0.1:43501/ws";
-const SUBSCRIBE = ["controller.*"];
+// Raw per-port controllers are the default source. We also subscribe to each
+// player entity's controller copy and to menu.major so the tiles can switch
+// sources during Slippi replay playback (see ControllerTile.render).
+const SUBSCRIBE = [
+  "controller.*",
+  "menu.major",
+  "player.1.entity.controller.*",
+  "player.2.entity.controller.*",
+  "player.3.entity.controller.*",
+  "player.4.entity.controller.*",
+];
 
 const state = {
   connected: false,
@@ -104,7 +114,11 @@ function mergeValues(values) {
 }
 
 // ---- render loop ----
+// In the Slippi replay scene every tile sources from the player entity, so the
+// indicator is a single header badge rather than per-tile (avoids redundancy).
+// SCENE_SLIPPI_REPLAY comes from controller.js, loaded earlier.
 function renderAll() {
+  $("replay-badge").hidden = state.values["menu.major"] !== SCENE_SLIPPI_REPLAY;
   for (const t of tiles) t.render(state);
   requestAnimationFrame(renderAll);
 }

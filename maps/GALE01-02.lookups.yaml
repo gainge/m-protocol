@@ -16,8 +16,8 @@
 #     fetch /lookups.json once and use this to route values to tables.
 
 game: GALE01-02
-version: "2026-05-19"
-mapVersion: "2026-05-19"
+version: "2026-06-14"
+mapVersion: "2026-06-14"
 tables:
   action_states:
     "0":
@@ -1297,6 +1297,7 @@ tables:
       name: Trophy Collection
     "14":
       name: Starts a match (with the debug menu configurations?)
+      description: Slippi replay playback. Recorded inputs drive the player entity, not the raw controller.N struct — read player.N.entity.controller.* for the inputs animating gameplay.
     "15":
       name: Target Test
     "16":
@@ -1309,6 +1310,7 @@ tables:
       name: Lightning Melee
     "2":
       name: VS mode character select
+      description: Local VS match (the live-controller case). menu.minor distinguishes CSS from in-match.
     "20":
       name: '"A new foe has appeared!" (Ganon with sword, freezes if you try to progress, ID from debug?)'
     "21":
@@ -1371,6 +1373,7 @@ tables:
       name: Master Sound Test
     "8":
       name: Looks like regular VS mode, but actually cycles through many different character select screens
+      description: Slippi online netplay. Inputs (local and remote) populate the raw controller.N struct, so the live-controller source applies.
     "9":
       name: Black Screen...?
   music:
@@ -1761,6 +1764,7 @@ tables:
       bitmask: 8
 cross_reference:
   match.stage: stages
+  menu.major: menus
   player.N.card.character: characters_external
   player.N.character: characters_external
   player.N.entity.action_state: action_states
