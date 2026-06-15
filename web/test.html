@@ -124,8 +124,27 @@
       const params = new URLSearchParams(location.search);
       $sub.value = params.get("sub") || "*";
 
+      const RECONNECT_DELAY_MS = 1500;
+      const CONNECT_TIMEOUT_MS = 5000;
+
       let ws = null;
+      let reconnectTimer = null;
+      let connectWatchdog = null;
+      // Bumped on every connect() so a superseded socket's in-flight events
+      // (it closes asynchronously) become no-ops instead of racing the new one.
+      let generation = 0;
       let stats = { snapshots: 0, deltas: 0, lagged: 0, paths: new Set() };
+
+      function clearTimers() {
+        if (reconnectTimer !== null) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+        if (connectWatchdog !== null) {
+          clearTimeout(connectWatchdog);
+          connectWatchdog = null;
+        }
+      }
 
       // JSONL buffer — accumulates across reconnects, never cleared.
       // Each entry: { ts, kind: "recv"|"sent"|"info"|"err", msg? (object), text? (string) }
@@ -159,11 +178,18 @@
       }
 
       function connect() {
+        // Cancel any pending reconnect/watchdog so manual reconnect (button or
+        // Enter) doesn't stack timers, then supersede the live socket: bumping
+        // generation neuters its handlers before we close it.
+        clearTimers();
+        generation++;
+        const gen = generation;
         if (ws) {
           try {
             ws.close();
           } catch (_) {}
         }
+
         stats = { snapshots: 0, deltas: 0, lagged: 0, paths: new Set() };
         renderStats();
 
@@ -174,17 +200,33 @@
         logLine(`connecting to ${ENDPOINT} with subscribe=${JSON.stringify(subscribe)}`, "info");
         setStatus("connecting…", "status-connecting");
 
-        ws = new WebSocket(ENDPOINT);
+        const socket = new WebSocket(ENDPOINT);
+        ws = socket;
         const hello = { type: "hello", protocol: "1", subscribe };
 
-        ws.addEventListener("open", () => {
+        // Force-close a socket wedged in CONNECTING so the close handler can
+        // reconnect, rather than pinning the UI on "connecting…" indefinitely.
+        connectWatchdog = setTimeout(() => {
+          connectWatchdog = null;
+          if (gen === generation && socket.readyState === WebSocket.CONNECTING) {
+            logLine(`connect timed out after ${CONNECT_TIMEOUT_MS}ms — retrying`, "err");
+            try {
+              socket.close();
+            } catch (_) {}
+          }
+        }, CONNECT_TIMEOUT_MS);
+
+        socket.addEventListener("open", () => {
+          if (gen !== generation) return;
+          clearTimers();
           setStatus("open", "status-open");
-          ws.send(JSON.stringify(hello));
+          socket.send(JSON.stringify(hello));
           logLine(`→ ${JSON.stringify(hello)}`, "sent");
           logBuffer.push({ ts: new Date().toISOString(), kind: "sent", msg: hello });
         });
 
-        ws.addEventListener("message", (e) => {
+        socket.addEventListener("message", (e) => {
+          if (gen !== generation) return;
           let msg;
           try {
             msg = JSON.parse(e.data);
@@ -217,15 +259,26 @@
           renderStats();
         });
 
-        ws.addEventListener("close", (e) => {
-          setStatus(`closed (${e.code})`, "status-closed");
+        socket.addEventListener("close", (e) => {
+          // A superseded socket closing (gen mismatch) must not touch the UI or
+          // schedule a reconnect — the new attempt owns that now.
+          if (gen !== generation) return;
+          if (connectWatchdog !== null) {
+            clearTimeout(connectWatchdog);
+            connectWatchdog = null;
+          }
+          setStatus(`closed (${e.code}) — reconnecting`, "status-closed");
           logLine(
             `closed: code=${e.code} reason=${e.reason || "(none)"} clean=${e.wasClean}`,
             "err"
           );
+          // Auto-reconnect with the current Subscribe field. Manual reconnect /
+          // Enter pre-empts this via clearTimers() at the top of connect().
+          reconnectTimer = setTimeout(connect, RECONNECT_DELAY_MS);
         });
 
-        ws.addEventListener("error", () => {
+        socket.addEventListener("error", () => {
+          if (gen !== generation) return;
           logLine("connection error", "err");
         });
       }

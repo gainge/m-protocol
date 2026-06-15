@@ -8,7 +8,33 @@
 // Owns the WebSocket lifecycle, the path → value cache, the /lookups.json
 // fetch, snapshot/detach reset semantics, and auto-reconnect. Surfaces
 // lifecycle frames as events ("welcome", "attach", "detach", "snapshot",
-// "delta", "lagged", "error") and per-path subscriptions via onPath().
+// "delta", "lagged", "error") plus two connection-state events ("connecting",
+// "reconnect"), and per-path subscriptions via onPath().
+//
+// Connection robustness (so a consumer never gets pinned on "connecting…"):
+//
+//   - Connect watchdog. new WebSocket() always succeeds and enters CONNECTING
+//     even when nothing is listening; a wedged SYN can sit there indefinitely.
+//     We force-close and retry any socket that hasn't reached "open" within
+//     connectTimeoutMs (default 5s). This is what stops a refused/half-open
+//     daemon from leaving the UI stuck — including across a hard refresh, which
+//     otherwise just starts a fresh doomed CONNECTING socket.
+//   - Exponential backoff. Retries grow from reconnectDelayMs up to
+//     maxReconnectDelayMs, reset to 0 on a successful open.
+//   - Wake on visibility/online. Background tabs get their reconnect timer
+//     throttled; we retry immediately when the tab is foregrounded or the
+//     network returns (disable with wakeOnVisible: false).
+//   - Staleness heartbeat (OPT-IN, default off). If staleTimeoutMs is set, a
+//     connection that goes silent that long is treated as dead and reconnected.
+//     Off by default because a healthy daemon legitimately emits nothing when
+//     no deltas are flowing (Dolphin not attached, or a paused/static game),
+//     and a passive "no data = dead" check would false-positive there. Only
+//     enable it for consumers that subscribe to a continuously-changing path.
+//
+// The "connecting" event fires at the start of each socket attempt; "reconnect"
+// fires when a retry is scheduled (payload { attempt, delayMs, cause }). Together
+// they let a consumer distinguish "negotiating" from "daemon down, backing off"
+// — a distinction the bare "connecting…" label cannot make on its own.
 //
 // Malformed subscribe patterns (e.g. an unsupported mid-string wildcard) are
 // reported by the daemon in the welcome frame; the client exposes them on
@@ -34,6 +60,8 @@
   const DEFAULT_WS_URL = "ws://127.0.0.1:43501/ws";
   const DEFAULT_LOOKUPS_URL = "http://127.0.0.1:43501/lookups.json";
   const DEFAULT_RECONNECT_DELAY_MS = 1500;
+  const DEFAULT_MAX_RECONNECT_DELAY_MS = 5000;
+  const DEFAULT_CONNECT_TIMEOUT_MS = 5000;
 
   const LIFECYCLE_EVENTS = new Set([
     "welcome",
@@ -43,6 +71,8 @@
     "delta",
     "lagged",
     "error",
+    "connecting",
+    "reconnect",
   ]);
 
   // Compiled subscription pattern. Same grammar as internal/proto/filter.go:
@@ -79,6 +109,22 @@
           : opts.reconnect && typeof opts.reconnect.delayMs === "number"
             ? opts.reconnect.delayMs
             : DEFAULT_RECONNECT_DELAY_MS;
+      this.maxReconnectDelayMs =
+        opts.reconnect && typeof opts.reconnect.maxDelayMs === "number"
+          ? opts.reconnect.maxDelayMs
+          : DEFAULT_MAX_RECONNECT_DELAY_MS;
+      // Watchdog for the CONNECTING phase. null disables (the socket is then
+      // allowed to sit in CONNECTING until the browser/OS gives up).
+      this.connectTimeoutMs =
+        opts.connectTimeoutMs === null
+          ? null
+          : typeof opts.connectTimeoutMs === "number"
+            ? opts.connectTimeoutMs
+            : DEFAULT_CONNECT_TIMEOUT_MS;
+      // Opt-in staleness heartbeat — see header comment for why it's off by
+      // default. A number enables it; anything else leaves it disabled.
+      this.staleTimeoutMs = typeof opts.staleTimeoutMs === "number" ? opts.staleTimeoutMs : null;
+      this.wakeOnVisible = opts.wakeOnVisible === undefined ? true : !!opts.wakeOnVisible;
 
       // Public read-only-ish state. Mutated by the library; external code
       // should read but not write.
@@ -105,7 +151,15 @@
 
       this._ws = null;
       this._reconnectTimer = null;
+      this._connectTimer = null;
+      this._staleTimer = null;
+      this._lastMessageAt = 0;
+      this._reconnectAttempts = 0;
       this._userClosed = false;
+      this._wakeInstalled = false;
+      // Bound once so add/removeEventListener pair up. Installed on connect(),
+      // removed on close().
+      this._wakeHandler = () => this._onWake();
     }
 
     // ---- event registration ----------------------------------------------
@@ -157,34 +211,66 @@
 
     async connect() {
       this._userClosed = false;
-      // Lookups fetch is best-effort and one-shot — we await it before
-      // opening the WS so client.lookups is populated by the time "welcome"
-      // fires. Failure (daemon not up yet, sidecar disabled with -lookups -,
-      // CORS in a hosted-page context) is non-fatal; client.lookups stays null.
-      if (this.lookupsUrl && this.lookups === null) {
-        try {
-          const res = await fetch(this.lookupsUrl, { cache: "no-cache" });
-          if (res.ok) this.lookups = await res.json();
-        } catch (_) {
-          /* keep this.lookups = null */
-        }
-      }
+      // Idempotent: a socket already in flight or open means a session is live;
+      // don't stack a second one (which would orphan the first and double every
+      // subsequent reconnect chain).
+      if (this._ws) return this;
+      this._installWakeHandlers();
+      // Lookups fetch is best-effort — we await it before opening the WS so
+      // client.lookups is populated by the time "welcome" fires. Failure
+      // (daemon not up yet, sidecar disabled with -lookups -, CORS in a
+      // hosted-page context) is non-fatal; client.lookups stays null and is
+      // retried on each later welcome until it succeeds (see _handleMessage).
+      await this._fetchLookups();
       this._openSocket();
       return this;
+    }
+
+    // Best-effort one-shot lookups fetch. Resolves whether or not it populated
+    // this.lookups; callers never need to catch.
+    async _fetchLookups() {
+      if (!this.lookupsUrl || this.lookups !== null) return;
+      try {
+        const res = await fetch(this.lookupsUrl, { cache: "no-cache" });
+        if (res.ok) this.lookups = await res.json();
+      } catch (_) {
+        /* keep this.lookups = null; a later welcome retries */
+      }
     }
 
     // Close the socket and stop auto-reconnect. After close(), call connect()
     // to start a new session.
     close() {
       this._userClosed = true;
-      if (this._reconnectTimer !== null) {
-        clearTimeout(this._reconnectTimer);
-        this._reconnectTimer = null;
-      }
+      this._removeWakeHandlers();
+      this._clearTimers();
       if (this._ws) {
         try {
           this._ws.close();
         } catch (_) {}
+      }
+    }
+
+    _clearTimers() {
+      if (this._reconnectTimer !== null) {
+        clearTimeout(this._reconnectTimer);
+        this._reconnectTimer = null;
+      }
+      this._clearConnectTimer();
+      this._clearStaleTimer();
+    }
+
+    _clearConnectTimer() {
+      if (this._connectTimer !== null) {
+        clearTimeout(this._connectTimer);
+        this._connectTimer = null;
+      }
+    }
+
+    _clearStaleTimer() {
+      if (this._staleTimer !== null) {
+        clearInterval(this._staleTimer);
+        this._staleTimer = null;
       }
     }
 
@@ -207,14 +293,34 @@
       try {
         ws = new WebSocket(this.url);
       } catch (e) {
-        this._scheduleReconnect();
+        this._scheduleReconnect("construct");
         this._emit("error", { code: 0, reason: String(e && e.message), cause: "construct" });
         return;
       }
       this._ws = ws;
+      this._emit("connecting", { url: this.url, attempt: this._reconnectAttempts });
+
+      // Connect watchdog: a socket that never reaches "open" is force-closed so
+      // the close handler can retry, rather than letting the UI sit on
+      // "connecting…" until the browser/OS eventually gives up (or never does).
+      if (this.connectTimeoutMs !== null) {
+        this._connectTimer = setTimeout(() => {
+          this._connectTimer = null;
+          if (ws.readyState === WebSocket.CONNECTING) {
+            // close() fires the "close" listener below → _scheduleReconnect.
+            try {
+              ws.close();
+            } catch (_) {}
+          }
+        }, this.connectTimeoutMs);
+      }
 
       ws.addEventListener("open", () => {
+        this._clearConnectTimer();
+        this._reconnectAttempts = 0;
         this.connected = true;
+        this._lastMessageAt = Date.now();
+        this._startStaleTimer();
         ws.send(
           JSON.stringify({
             type: "hello",
@@ -225,6 +331,7 @@
       });
 
       ws.addEventListener("message", (e) => {
+        this._lastMessageAt = Date.now();
         let msg;
         try {
           msg = JSON.parse(e.data);
@@ -239,13 +346,15 @@
         this.connected = false;
         this.attached = false;
         this.process = null;
+        this._clearConnectTimer();
+        this._clearStaleTimer();
         if (this._ws === ws) this._ws = null;
         // Surface non-1000 closes (and protocol-rejection 1008 in particular)
         // as a synthetic error so consumers don't have to listen to raw close.
         if (wasConnected && e.code !== 1000 && e.code !== 1005) {
           this._emit("error", { code: e.code, reason: e.reason || "", cause: "close" });
         }
-        this._scheduleReconnect();
+        this._scheduleReconnect("close");
       });
 
       ws.addEventListener("error", () => {
@@ -254,13 +363,80 @@
       });
     }
 
-    _scheduleReconnect() {
+    _startStaleTimer() {
+      this._clearStaleTimer();
+      if (this.staleTimeoutMs === null) return;
+      // Poll at a fraction of the timeout so detection latency stays bounded.
+      const period = Math.max(1000, Math.floor(this.staleTimeoutMs / 2));
+      this._staleTimer = setInterval(() => {
+        if (!this.connected) return;
+        if (Date.now() - this._lastMessageAt < this.staleTimeoutMs) return;
+        // Silent too long → assume the connection is dead. Force-close; the
+        // close handler reconnects. Drop the stale timer first so it can't
+        // re-fire against the dying socket.
+        this._clearStaleTimer();
+        if (this._ws) {
+          try {
+            this._ws.close();
+          } catch (_) {}
+        }
+      }, period);
+    }
+
+    _scheduleReconnect(cause) {
       if (this._userClosed || this.reconnectDelayMs === null) return;
       if (this._reconnectTimer !== null) return;
+      const delayMs = Math.min(
+        this.reconnectDelayMs * Math.pow(2, this._reconnectAttempts),
+        this.maxReconnectDelayMs
+      );
+      this._reconnectAttempts++;
+      this._emit("reconnect", {
+        attempt: this._reconnectAttempts,
+        delayMs,
+        cause: cause || "close",
+      });
       this._reconnectTimer = setTimeout(() => {
         this._reconnectTimer = null;
         this._openSocket();
-      }, this.reconnectDelayMs);
+      }, delayMs);
+    }
+
+    // Retry immediately when the tab is foregrounded or the network returns —
+    // background tabs throttle the reconnect timer, so a long idle can leave us
+    // waiting far longer than the backoff intended. No-op while a socket is
+    // already in flight/open or the user has closed the client.
+    _onWake() {
+      if (this._userClosed || this._ws || this.reconnectDelayMs === null) return;
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      if (this._reconnectTimer !== null) {
+        clearTimeout(this._reconnectTimer);
+        this._reconnectTimer = null;
+      }
+      this._reconnectAttempts = 0;
+      this._openSocket();
+    }
+
+    _installWakeHandlers() {
+      if (!this.wakeOnVisible || this._wakeInstalled) return;
+      this._wakeInstalled = true;
+      if (typeof document !== "undefined" && document.addEventListener) {
+        document.addEventListener("visibilitychange", this._wakeHandler);
+      }
+      if (typeof window !== "undefined" && window.addEventListener) {
+        window.addEventListener("online", this._wakeHandler);
+      }
+    }
+
+    _removeWakeHandlers() {
+      if (!this._wakeInstalled) return;
+      this._wakeInstalled = false;
+      if (typeof document !== "undefined" && document.removeEventListener) {
+        document.removeEventListener("visibilitychange", this._wakeHandler);
+      }
+      if (typeof window !== "undefined" && window.removeEventListener) {
+        window.removeEventListener("online", this._wakeHandler);
+      }
     }
 
     _handleMessage(msg) {
@@ -273,6 +449,10 @@
           for (const w of this.subscriptionWarnings) {
             console.warn("MProtocol subscribe warning:", w);
           }
+          // If the daemon came up after the page (initial fetch failed) the
+          // lookups are still null — retry now that we know it's reachable.
+          // Fire-and-forget; consumers read client.lookups lazily.
+          if (this.lookups === null) this._fetchLookups();
           this._emit("welcome", msg);
           return;
 

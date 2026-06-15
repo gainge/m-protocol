@@ -70,37 +70,33 @@ window.AppState = AppState;
 
 // ---- WS lifecycle ---------------------------------------------------------
 
-let ws = null;
+// The shared MProtocol client owns the socket, reconnect/backoff, the connect
+// watchdog, and visibility-wake. Its raw frames feed the existing handle()
+// switch unchanged; connection-state events drive the status dot. Lookups are
+// served by this app's own Lookups module, so the lib's fetch is disabled.
+let client = null;
 function connect() {
-  setConn("connecting");
-  ws = new WebSocket(WS_ENDPOINT);
-  ws.addEventListener("open", () => {
-    AppState.connected = true;
-    setConn("connected");
-    ws.send(
-      JSON.stringify({
-        type: "hello",
-        protocol: "1",
-        subscribe: buildSubscribe(),
-      })
-    );
+  client = new MProtocol({ url: WS_ENDPOINT, subscribe: buildSubscribe(), lookupsUrl: null });
+
+  ["welcome", "attach", "detach", "snapshot", "delta", "lagged"].forEach((t) =>
+    client.on(t, handle)
+  );
+
+  client.on("connecting", () => {
+    AppState.connected = false;
+    setConn("connecting");
   });
-  ws.addEventListener("message", (e) => {
-    let msg;
-    try {
-      msg = JSON.parse(e.data);
-    } catch (_) {
-      return;
-    }
-    handle(msg);
-  });
-  ws.addEventListener("close", () => {
+  client.on("reconnect", () => {
     AppState.connected = false;
     AppState.attached = false;
     setConn("disconnected");
-    setTimeout(connect, 1500);
   });
-  ws.addEventListener("error", () => {});
+  client.on("welcome", () => {
+    AppState.connected = true;
+    setConn("connected");
+  });
+
+  client.connect();
 }
 
 function handle(msg) {

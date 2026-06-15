@@ -2,7 +2,6 @@
 
 // ControllerTile comes from controller.js loaded earlier.
 
-const ENDPOINT = "ws://127.0.0.1:43501/ws";
 // Raw per-port controllers are the default source. We also subscribe to each
 // player entity's controller copy and to menu.major so the tiles can switch
 // sources during Slippi replay playback (see ControllerTile.render).
@@ -38,33 +37,34 @@ preloadTintedMasks().then(() => {
   }
 });
 
-// ---- WS lifecycle ----
-let ws;
-function connect() {
+// ---- WS lifecycle (shared MProtocol client) ----
+// The lib owns the socket, reconnect/backoff, the connect watchdog, and
+// visibility-wake. We feed its raw frames straight into the existing handle()
+// switch and drive the status pill off its connection-state events. No lookups
+// fetch — this view renders controllers, not decoded ids.
+const client = new MProtocol({ subscribe: SUBSCRIBE, lookupsUrl: null });
+
+["welcome", "attach", "detach", "snapshot", "delta", "lagged"].forEach((t) => client.on(t, handle));
+
+client.on("connecting", () => {
+  state.connected = false;
   setStatus("connecting…", "s-connecting");
-  ws = new WebSocket(ENDPOINT);
-  ws.addEventListener("open", () => {
-    state.connected = true;
-    setStatus("connected", "s-open");
-    ws.send(JSON.stringify({ type: "hello", protocol: "1", subscribe: SUBSCRIBE }));
-  });
-  ws.addEventListener("message", (e) => {
-    let msg;
-    try {
-      msg = JSON.parse(e.data);
-    } catch (_) {
-      return;
-    }
-    handle(msg);
-  });
-  ws.addEventListener("close", (e) => {
-    state.connected = false;
-    state.attached = false;
-    setStatus(`disconnected (${e.code})`, "s-closed");
-    setTimeout(connect, 1500);
-  });
-  ws.addEventListener("error", () => {});
-}
+});
+client.on("reconnect", (e) => {
+  state.connected = false;
+  // A dropped socket yields no detach frame, so clear attach state here or the
+  // meta line keeps showing a stale pid.
+  state.attached = false;
+  renderMeta();
+  setStatus(`reconnecting… (#${e.attempt})`, "s-connecting");
+});
+client.on("welcome", () => {
+  state.connected = true;
+  setStatus("connected", "s-open");
+});
+client.on("error", (e) => {
+  setStatus(`disconnected (${e.code})`, "s-closed");
+});
 
 function handle(msg) {
   switch (msg.type) {
@@ -155,4 +155,4 @@ function flashLagged() {
 renderMeta();
 renderCounters();
 requestAnimationFrame(renderAll);
-connect();
+client.connect();

@@ -34,7 +34,11 @@ const state = {
 };
 
 const engine = new Engine_.Engine();
-let lookups = null;
+// Assigned in connect(); the shared MProtocol client owns the socket and the
+// /lookups.json fetch. Label helpers read client.lookups directly so a late
+// daemon start (lib retries lookups on each welcome) lights up names without a
+// page refresh.
+let client = null;
 let profiles = [];
 let activeProfile = null;
 
@@ -50,13 +54,6 @@ let viewedRun = null;
 // ---- lookups + profiles ----
 async function bootstrap() {
   try {
-    const res = await fetch(LOOKUPS_ENDPOINT, { cache: "no-cache" });
-    if (res.ok) lookups = await res.json();
-  } catch (_) {
-    /* daemon may not be up yet; we'll fall back to ids */
-  }
-
-  try {
     profiles = await Profiles.loadProfiles();
   } catch (e) {
     console.error("profile load failed", e);
@@ -69,32 +66,36 @@ async function bootstrap() {
   reconcileProfileForCharacter();
 }
 
-// ---- WS lifecycle ----
-let ws;
+// ---- WS lifecycle (shared MProtocol client) ----
+// The lib owns the socket, reconnect/backoff, the connect watchdog, and
+// visibility-wake. Raw frames feed the existing handle() switch; connection
+// -state events drive the status pill. The lib also fetches /lookups.json
+// (used here only for dev-strip labels via client.lookups).
 function connect() {
-  setStatus("connecting…", "s-connecting");
-  ws = new WebSocket(WS_ENDPOINT);
-  ws.addEventListener("open", () => {
-    state.connected = true;
-    setStatus("connected", "s-open");
-    ws.send(JSON.stringify({ type: "hello", protocol: "1", subscribe: SUBSCRIBE }));
+  client = new MProtocol({ url: WS_ENDPOINT, lookupsUrl: LOOKUPS_ENDPOINT, subscribe: SUBSCRIBE });
+
+  ["welcome", "attach", "detach", "snapshot", "delta", "lagged"].forEach((t) =>
+    client.on(t, handle)
+  );
+
+  client.on("connecting", () => {
+    state.connected = false;
+    setStatus("connecting…", "s-connecting");
   });
-  ws.addEventListener("message", (e) => {
-    let msg;
-    try {
-      msg = JSON.parse(e.data);
-    } catch (_) {
-      return;
-    }
-    handle(msg);
-  });
-  ws.addEventListener("close", (e) => {
+  client.on("reconnect", (e) => {
     state.connected = false;
     state.attached = false;
-    setStatus(`disconnected (${e.code})`, "s-closed");
-    setTimeout(connect, 1500);
+    setStatus(`reconnecting… (#${e.attempt})`, "s-connecting");
   });
-  ws.addEventListener("error", () => {});
+  client.on("welcome", () => {
+    state.connected = true;
+    setStatus("connected", "s-open");
+  });
+  client.on("error", (e) => {
+    setStatus(`disconnected (${e.code})`, "s-closed");
+  });
+
+  client.connect();
 }
 
 function handle(msg) {
@@ -360,8 +361,9 @@ function setStatus(text, cls) {
 
 function characterName(id) {
   if (id == null) return "—";
-  if (lookups && lookups.tables && lookups.tables.characters_external) {
-    const row = lookups.tables.characters_external[String(id)];
+  const lk = client && client.lookups;
+  if (lk && lk.tables && lk.tables.characters_external) {
+    const row = lk.tables.characters_external[String(id)];
     if (row && row.name) return row.name;
   }
   return `id ${id}`;
@@ -369,8 +371,9 @@ function characterName(id) {
 
 function stageName(id) {
   if (id == null) return "—";
-  if (lookups && lookups.tables && lookups.tables.stages) {
-    const row = lookups.tables.stages[String(id)];
+  const lk = client && client.lookups;
+  if (lk && lk.tables && lk.tables.stages) {
+    const row = lk.tables.stages[String(id)];
     if (row && row.name) return row.name;
   }
   return `id ${id}`;
