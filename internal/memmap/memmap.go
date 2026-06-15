@@ -104,11 +104,11 @@ func parseKind(s string) (Kind, error) {
 // Struct slice, Offset is set (relative to the pointer target) and Address
 // is 0. Pointer fields carry their nested layout in Struct.
 type Field struct {
-	Address uint32  // absolute GC address (top-level only)
-	Offset  uint32  // offset relative to parent pointer (struct entries)
+	Address uint32 // absolute GC address (top-level only)
+	Offset  uint32 // offset relative to parent pointer (struct entries)
 	Type    Kind
-	Name    string  // dotted path, e.g. "player.1.position_x"
-	Desc    string  // optional human-readable documentation
+	Name    string // dotted path, e.g. "player.1.position_x"
+	Desc    string // optional human-readable documentation
 	Debug   bool
 	Length  uint32  // byte length for KindString; 0 for all other kinds
 	Struct  []Field // populated when Type == KindPointer
