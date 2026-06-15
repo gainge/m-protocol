@@ -15,16 +15,20 @@
       <span id="conn" class="s-connecting">connecting…</span>
       <span id="state" class="state-pill s-idle">idle</span>
 
-      <label class="ctl">
+      <label class="ctl" id="profile-ctl">
         Profile
         <select id="profile-select" disabled></select>
       </label>
-      <span class="note" id="profile-note"></span>
 
       <span class="ctl-info" id="character">—</span>
       <span class="ctl-info" id="stage">—</span>
 
-      <button id="btn-reset">Reset run</button>
+      <label class="ctl">
+        History
+        <select id="history-select" disabled></select>
+      </label>
+      <button id="btn-live">Live</button>
+
       <button id="btn-clear-pbs" class="danger">Clear PBs</button>
 
       <span class="counters">
@@ -46,9 +50,13 @@
         class="watermark"
         id="watermark"
         alt=""
-        onerror="this.style.visibility='hidden'"
-        onload="this.style.visibility='visible'"
+        onerror="this.style.visibility = 'hidden'"
+        onload="this.style.visibility = 'visible'"
       />
+
+      <!-- Visible only while browsing a past run, so it's obvious the overlay
+           isn't live. Unobtrusive; hidden during normal capture. -->
+      <span class="viewing-badge" id="viewing-badge" hidden>VIEWING PAST RUN</span>
 
       <div class="panel-header">
         <span class="frame" id="frame">0</span>
@@ -58,8 +66,8 @@
           class="stock"
           id="stock"
           alt=""
-          onerror="this.style.visibility='hidden'"
-          onload="this.style.visibility='visible'"
+          onerror="this.style.visibility = 'hidden'"
+          onload="this.style.visibility = 'visible'"
         />
       </div>
 

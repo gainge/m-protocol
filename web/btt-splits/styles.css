@@ -126,13 +126,36 @@ body {
   opacity: 0.5;
   cursor: not-allowed;
 }
+/* Run labels (#NNNN · OUTCOME · time · date) are wide — cap so the strip stays tidy. */
+.control-strip #history-select {
+  width: 4rem;
+}
 .control-strip .ctl-info {
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
-.control-strip .note {
-  color: var(--muted);
+/* Tooltip shown over the profile dropdown while it's locked (data-tooltip set in app.js).
+   Anchored on the wrapping label since a disabled <select> doesn't reliably surface
+   native title tooltips or hover events across browsers. */
+.control-strip .ctl[data-tooltip] {
+  position: relative;
+}
+.control-strip .ctl[data-tooltip]:hover::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  left: 0;
+  z-index: 10;
+  white-space: nowrap;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.3rem 0.5rem;
+  text-transform: none;
+  letter-spacing: 0;
   font-size: 0.72rem;
+  pointer-events: none;
 }
 .control-strip .counters {
   display: flex;
@@ -223,6 +246,23 @@ body {
   color: #fff;
   overflow: hidden;
   user-select: none;
+}
+
+/* Browsing-a-past-run indicator. Faint and small so it reads at a glance
+   without dominating the capture; only shown while a history view is active. */
+.panel .viewing-badge {
+  position: absolute;
+  top: calc(4px * var(--scale));
+  left: calc(6px * var(--scale));
+  z-index: 3;
+  padding: calc(1px * var(--scale)) calc(5px * var(--scale));
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--warn);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: calc(8px * var(--scale));
+  font-weight: 700;
+  letter-spacing: 0.08em;
 }
 
 /* per-character series watermark (white silhouette, drawn faint over black —

@@ -17,6 +17,13 @@ const SUBSCRIBE = [
 
 const $ = (id) => document.getElementById(id);
 
+// Show/hide the hover tooltip over the (disabled) profile dropdown.
+function setProfileTooltip(text) {
+  const ctl = $("profile-ctl");
+  if (text) ctl.setAttribute("data-tooltip", text);
+  else ctl.removeAttribute("data-tooltip");
+}
+
 const state = {
   connected: false,
   attached: false,
@@ -34,6 +41,11 @@ let activeProfile = null;
 // Track the last character we resolved a profile for so we don't fight the
 // user's manual profile choice mid-session.
 let lastResolvedCharacterId = undefined; // undefined = never resolved
+
+// When set, the panel renders this past run (read-only) instead of live engine
+// state. Cleared to return to live (explicitly, or automatically when a fresh
+// run starts so the OBS capture never sticks on stale history).
+let viewedRun = null;
 
 // ---- lookups + profiles ----
 async function bootstrap() {
@@ -139,6 +151,10 @@ function reconcileProfileForCharacter() {
     setActiveProfile(resolved, { persist: false });
   }
   rebuildProfileSelector();
+  // History is per (profile, character); a character change means a different
+  // log, so drop any active view and repopulate.
+  viewedRun = null;
+  rebuildHistorySelector();
 }
 
 function setActiveProfile(profile, { persist }) {
@@ -165,7 +181,7 @@ function rebuildProfileSelector() {
 
   const running = engine.snapshot().state === "RUNNING";
   sel.disabled = candidates.length === 0 || running;
-  $("profile-note").textContent = running ? "(locked while a run is in progress)" : "";
+  setProfileTooltip(running ? "locked while a run is in progress" : null);
 }
 
 $("profile-select").addEventListener("change", (e) => {
@@ -173,23 +189,73 @@ $("profile-select").addEventListener("change", (e) => {
   const p = profiles.find((x) => x.id === id);
   if (p) {
     setActiveProfile(p, { persist: true });
+    viewedRun = null;
+    rebuildHistorySelector();
     render();
   }
 });
 
-// ---- footer buttons ----
+// ---- history browser ----
 
-$("btn-reset").addEventListener("click", () => {
-  engine.reset_run();
+// Compact month/day from an ISO timestamp for option labels (e.g. "Jun 14").
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function shortDate(iso) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  return MONTHS[d.getMonth()] + " " + d.getDate();
+}
+
+let historyRuns = [];
+function rebuildHistorySelector() {
+  const sel = $("history-select");
+  historyRuns = activeProfile
+    ? Storage_.getHistory(activeProfile.id, engine.snapshot().characterId)
+    : [];
+
+  sel.innerHTML = "";
+  const liveOpt = document.createElement("option");
+  liveOpt.value = "live";
+  liveOpt.textContent = "● Live";
+  sel.appendChild(liveOpt);
+
+  historyRuns.forEach((run, i) => {
+    const opt = document.createElement("option");
+    opt.value = String(i);
+    const outcome = RESULT_TEXT[run.outcome] || "FINISHED";
+    opt.textContent = `#${run.attempt} · ${outcome} · ${formatMeleeTime(run.total)} · ${shortDate(run.completedAt)}`;
+    sel.appendChild(opt);
+  });
+
+  // Keep the dropdown in sync with the active view (selection survives a rebuild
+  // when the same run is still present at the same index).
+  sel.value = viewedRun ? String(historyRuns.indexOf(viewedRun)) : "live";
+  if (sel.value === "-1") sel.value = "live";
+  sel.disabled = historyRuns.length === 0;
+}
+
+$("history-select").addEventListener("change", (e) => {
+  const v = e.target.value;
+  viewedRun = v === "live" ? null : historyRuns[Number(v)] || null;
   render();
 });
+
+$("btn-live").addEventListener("click", () => {
+  viewedRun = null;
+  $("history-select").value = "live";
+  render();
+});
+
+// ---- footer buttons ----
 
 $("btn-clear-pbs").addEventListener("click", () => {
   if (!activeProfile) return;
   const charId = engine.snapshot().characterId;
   const charLabel = charId == null ? "(no character)" : characterName(charId);
-  if (!confirm(`Clear PBs for "${activeProfile.name}" on ${charLabel}?`)) return;
+  if (!confirm(`Clear PBs and history for "${activeProfile.name}" on ${charLabel}?`)) return;
   Storage_.clearPB(activeProfile.id, charId);
+  Storage_.clearHistory(activeProfile.id, charId);
+  viewedRun = null;
+  rebuildHistorySelector();
 });
 
 // ---- control strip hide/show (keeps the overlay clean for capture) ----
@@ -222,6 +288,11 @@ engine.setOnChange(() => {
   ) {
     lastAttemptRunId = snap.runId;
     Storage_.bumpAttempts(activeProfile.id, snap.characterId);
+    // A fresh attempt begins — drop any history view so the overlay goes live.
+    if (viewedRun) {
+      viewedRun = null;
+      rebuildHistorySelector();
+    }
   }
   if (snap.state === "FINISHED" && activeProfile) {
     recordResults(snap);
@@ -238,26 +309,43 @@ function recordResults(snap) {
   if (key === lastRecordedRunKey) return;
   lastRecordedRunKey = key;
 
+  // The per-split map stores only splits that fired; the renderer tolerates
+  // missing entries. Shared by both the history record and the PB record below
+  // so the PB run is identifiable in history (matched on total + completedAt).
+  const splitsMap = {};
+  for (const s of activeProfile.splits) {
+    if (snap.splitsFired[s.id] != null) splitsMap[s.id] = snap.splitsFired[s.id];
+  }
+  const completedAt = new Date().toISOString();
+  const total = snap.elapsedFrames;
+
+  // Log every finished run (any outcome) to browsable history.
+  Storage_.appendRun(activeProfile.id, charId, {
+    total,
+    splits: splitsMap,
+    outcome: snap.outcome,
+    characterId: charId,
+    skinId: snap.skinId,
+    stageId: snap.stageId,
+    attempt: Storage_.getAttempts(activeProfile.id, charId),
+    completedAt,
+  });
+  rebuildHistorySelector();
+
   // Full-run PB only on a complete clear. `outcome === "complete"` already means
   // every target was broken (the engine sets it when btargets hits 0), so the
   // run total (snap.elapsedFrames) is valid regardless of which per-split splits
   // happened to fire. Don't gate on all splits having fired: a single hit that
   // breaks two targets at once skips an intermediate btargets count, so that
   // split's exact-`eq` condition never matches — extremely common in real BTT,
-  // and it must not block recording the PB. The per-split map below stores only
-  // the splits that did fire; the renderer tolerates missing entries.
+  // and it must not block recording the PB.
   if (snap.outcome !== "complete") return;
-  const total = snap.elapsedFrames;
   const pb = Storage_.getPB(activeProfile.id, charId);
   if (!pb || total < pb.total) {
-    const splitsMap = {};
-    for (const s of activeProfile.splits) {
-      if (snap.splitsFired[s.id] != null) splitsMap[s.id] = snap.splitsFired[s.id];
-    }
     Storage_.setPB(activeProfile.id, charId, {
       total,
       splits: splitsMap,
-      completedAt: new Date().toISOString(),
+      completedAt,
     });
   }
 }
@@ -336,8 +424,28 @@ function setImg(el, src) {
   if (el.getAttribute("src") !== src) el.setAttribute("src", src);
 }
 
+// Shape a stored RunRecord into the read-only snapshot render()/renderSplits()
+// expect. state FINISHED means renderSplits treats it as a completed run (no
+// live current-row timer); runId -1 marks it as synthetic.
+function viewedSnapshot() {
+  return {
+    state: "FINISHED",
+    outcome: viewedRun.outcome,
+    elapsedFrames: viewedRun.total,
+    splitsFired: viewedRun.splits || {},
+    characterId: viewedRun.characterId == null ? null : viewedRun.characterId,
+    skinId: viewedRun.skinId,
+    stageId: viewedRun.stageId,
+    activePort: 1,
+    runId: -1,
+  };
+}
+
 function render() {
-  const snap = engine.snapshot();
+  // Control strip reflects the real daemon link; the panel reflects the viewed
+  // run when one is selected, else live engine state.
+  const liveSnap = engine.snapshot();
+  const snap = viewedRun ? viewedSnapshot() : liveSnap;
 
   // ---- control strip (dev chrome) ----
   const parts = [];
@@ -353,21 +461,29 @@ function render() {
 
   const stateEl = $("state");
   stateEl.textContent =
-    snap.state === "FINISHED" ? `finished — ${snap.outcome || ""}` : snap.state.toLowerCase();
+    liveSnap.state === "FINISHED"
+      ? `finished — ${liveSnap.outcome || ""}`
+      : liveSnap.state.toLowerCase();
   stateEl.className =
     "state-pill s-" +
-    snap.state.toLowerCase() +
-    (snap.state === "FINISHED" && snap.outcome && snap.outcome !== "complete" ? " fail" : "");
+    liveSnap.state.toLowerCase() +
+    (liveSnap.state === "FINISHED" && liveSnap.outcome && liveSnap.outcome !== "complete"
+      ? " fail"
+      : "");
 
   $("character").textContent =
-    snap.characterId == null ? "—" : `${characterName(snap.characterId)} (P${snap.activePort})`;
-  $("stage").textContent = stageName(snap.stageId);
+    liveSnap.characterId == null
+      ? "—"
+      : `${characterName(liveSnap.characterId)} (P${liveSnap.activePort})`;
+  $("stage").textContent = stageName(liveSnap.stageId);
+
+  $("viewing-badge").hidden = !viewedRun;
 
   const sel = $("profile-select");
-  const running = snap.state === "RUNNING";
+  const running = liveSnap.state === "RUNNING";
   if (sel.disabled !== (running || sel.options.length === 0)) {
     sel.disabled = running || sel.options.length === 0;
-    $("profile-note").textContent = running ? "(locked while a run is in progress)" : "";
+    setProfileTooltip(running ? "locked while a run is in progress" : null);
   }
   if (activeProfile && sel.value !== activeProfile.id) sel.value = activeProfile.id;
 
@@ -379,7 +495,11 @@ function render() {
   setImg($("watermark"), Melee_.seriesSprite(charForArt));
   setImg($("stock"), Melee_.stockSprite(charForArt, snap.skinId == null ? 0 : snap.skinId));
 
-  const attempts = activeProfile ? Storage_.getAttempts(activeProfile.id, snap.characterId) : 0;
+  const attempts = viewedRun
+    ? viewedRun.attempt
+    : activeProfile
+      ? Storage_.getAttempts(activeProfile.id, snap.characterId)
+      : 0;
   $("attempts").textContent = "#" + attempts;
 
   // ---- splits + footer ----

@@ -169,20 +169,7 @@ class Engine {
       Conditions.collectPaths(split.condition, this.activePort, this.profilePaths);
     }
   }
-
-  // User-driven reset: clear run state and re-derive. Moving state to IDLE
-  // first defeats the FINISHED stickiness so the next _reevaluateState picks
-  // the right state from current memory values (ARMED in BTT, IDLE elsewhere).
-  reset_run() {
-    this.state = "IDLE";
-    this.splitsFired = Object.create(null);
-    this.outcome = null;
-    this.targetsArmed = false;
-    this._reevaluateState();
-    if (this._isLive()) this._evaluateSplits();
-    this._emit();
-  }
-
+  
   // --- private ---
 
   // True while the timer is live (in BTT, not yet FINISHED) — i.e. ARMED (the
