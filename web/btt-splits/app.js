@@ -582,9 +582,11 @@ function renderSplits(snap) {
         hi = split.frame_offset_max;
       if (lo != null && hi != null) {
         // Profile defines a target frame window → color by it (early/ok/late),
-        // mirroring the reference. Show the ±PB delta when a PB exists, else
-        // the raw segment time.
-        delta.textContent = pbFrames != null ? formatDelta(val - pbFrames) : formatMeleeTime(seg);
+        // mirroring the reference. The window itself is expressed in raw frames,
+        // so the segment is shown as its absolute frame count (not a translated
+        // timestamp or ±PB delta) — that's the directly comparable, useful value
+        // for tuning relative timing.
+        delta.textContent = String(seg);
         delta.classList.add(seg < lo ? "early" : seg > hi ? "late" : "ok");
       } else if (pbFrames != null) {
         const d = val - pbFrames;
